@@ -6,8 +6,10 @@
  * model or a database.
  */
 import { z } from "zod";
+import { withRateLimitRetry } from "./model";
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import type { Objective } from "@lesson/db";
+import { isGrounded, normalize } from "./grounding";
 
 export const MIN_OBJECTIVES = 3;
 export const MAX_OBJECTIVES = 6;
@@ -33,24 +35,6 @@ export const DraftPlanSchema = z.object({
   ),
 });
 export type DraftPlan = z.infer<typeof DraftPlanSchema>;
-
-/** Collapse whitespace and unify quote marks so PDF line breaks don't cause false misses. */
-export function normalize(text: string): string {
-  return text
-    .replace(/[‘’]/g, "'")
-    .replace(/[“”]/g, '"')
-    .replace(/­/g, "")
-    .replace(/-\s*\n\s*/g, "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .toLowerCase();
-}
-
-/** True when the quote appears in the document, ignoring whitespace and case. */
-export function isGrounded(quote: string, documentText: string): boolean {
-  const q = normalize(quote);
-  return q.length > 0 && normalize(documentText).includes(q);
-}
 
 /** Returns a list of problems. An empty list means the draft is acceptable. */
 export function validateDraft(draft: DraftPlan, documentText: string): string[] {
@@ -121,7 +105,7 @@ export async function draftLessonPlan(args: {
 
     let draft: DraftPlan;
     try {
-      draft = DraftPlanSchema.parse(await structured.invoke(prompt));
+      draft = DraftPlanSchema.parse(await withRateLimitRetry(() => structured.invoke(prompt)));
     } catch (err) {
       problems = [
         `Output did not match the required schema: ${err instanceof Error ? err.message.slice(0, 200) : "unknown error"}`,

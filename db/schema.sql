@@ -23,3 +23,30 @@ create table if not exists lesson_plans (
 );
 
 create index if not exists lesson_plans_document_idx on lesson_plans(document_id);
+
+create table if not exists questions (
+  id                 uuid primary key default gen_random_uuid(),
+  plan_id            uuid not null references lesson_plans(id) on delete cascade,
+  objective_id       text not null,
+  position           integer not null,
+  stem               text not null,
+  choices            jsonb not null,           -- [{ "id": "a", "text": "..." }]
+  correct_choice_id  text not null,            -- never sent to the browser before grading
+  explanation        text not null,
+  hints              jsonb not null,           -- progressively stronger, none names the answer
+  source_quote       text not null,            -- verbatim passage the answer rests on
+  created_at         timestamptz not null default now(),
+  unique (plan_id, objective_id, position)
+);
+
+create table if not exists attempts (
+  id           uuid primary key default gen_random_uuid(),
+  question_id  uuid not null references questions(id) on delete cascade,
+  choice_id    text not null,
+  correct      boolean not null,
+  attempt_no   integer not null,
+  created_at   timestamptz not null default now()
+);
+
+create index if not exists questions_plan_idx on questions(plan_id);
+create index if not exists attempts_question_idx on attempts(question_id);

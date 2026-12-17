@@ -1,51 +1,41 @@
 /**
- * Server-only question bank access and grading.
+ * Server-only grading.
  *
  * Grading is plain code. No model is involved, and the answer key never
- * leaves this module except as a correct/incorrect verdict.
+ * leaves the server except as a correct/incorrect verdict.
  */
 import "server-only";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-
-type Question = {
-  id: string;
-  choices: { id: string; text: string }[];
-  correctChoiceId: string;
-  explanation: string;
-  hints: string[];
-};
+import { getQuestion, recordAttempt } from "@lesson/db";
 
 export type GradeResult =
-  | { ok: true; correct: true; explanation: string }
-  | { ok: true; correct: false; hint: string }
+  | { ok: true; correct: true; explanation: string; sourceQuote: string; attempt: number }
+  | { ok: true; correct: false; hint: string; attempt: number }
   | { ok: false; error: string };
 
-const BANK_PATH =
-  process.env.QUESTION_BANK_PATH ??
-  resolve(process.cwd(), "../../data/questions.json");
-
-function loadQuestions(): Question[] {
-  return JSON.parse(readFileSync(BANK_PATH, "utf8")) as Question[];
-}
-
-/**
- * @param attempt 1 for the first wrong answer, 2 for the second, and so on.
- *   Picks a progressively stronger hint and stays on the last one.
- */
-export function grade(
+export async function grade(
   questionId: string,
   choiceId: string,
-  attempt: number,
-): GradeResult {
-  const q = loadQuestions().find((x) => x.id === questionId);
+): Promise<GradeResult> {
+  const q = await getQuestion(questionId).catch(() => null);
   if (!q) return { ok: false, error: "Unknown question." };
   if (!q.choices.some((c) => c.id === choiceId)) {
     return { ok: false, error: "Unknown choice." };
   }
-  if (choiceId === q.correctChoiceId) {
-    return { ok: true, correct: true, explanation: q.explanation };
+
+  const correct = choiceId === q.correctChoiceId;
+  // The attempt number is counted in the database, not supplied by the
+  // browser, so a client cannot ask for a stronger hint than it has earned.
+  const attempt = await recordAttempt(q.id, choiceId, correct);
+
+  if (correct) {
+    return {
+      ok: true,
+      correct: true,
+      explanation: q.explanation,
+      sourceQuote: q.sourceQuote,
+      attempt,
+    };
   }
-  const i = Math.min(Math.max(attempt, 1), q.hints.length) - 1;
-  return { ok: true, correct: false, hint: q.hints[i] ?? "Try again." };
+  const hint = q.hints[Math.min(attempt, q.hints.length) - 1] ?? "Try again.";
+  return { ok: true, correct: false, hint, attempt };
 }

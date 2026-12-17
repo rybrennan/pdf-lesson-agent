@@ -4,14 +4,18 @@ import { useState } from "react";
 
 export type PublicQuestion = {
   id: string;
-  objective: string;
   stem: string;
   choices: { id: string; text: string }[];
+  objectiveTitle: string;
+  objectiveNumber: number;
+  objectiveCount: number;
+  questionNumber: number;
+  questionCount: number;
 };
 
 type Feedback =
   | { kind: "none" }
-  | { kind: "correct"; choiceId: string; explanation: string }
+  | { kind: "correct"; choiceId: string; explanation: string; sourceQuote?: string }
   | { kind: "incorrect"; choiceId: string; hint: string }
   | { kind: "error"; message: string };
 
@@ -24,7 +28,15 @@ type Feedback =
  * agent's graph is not paused while this is on screen, so the chat stays
  * free for hint requests.
  */
-export function QuizWidget({ question }: { question: PublicQuestion }) {
+export function QuizWidget({
+  question,
+  onNext,
+}: {
+  question: PublicQuestion;
+  /** Ask the agent for the next question. Shown once this one is solved. */
+  onNext?: () => void;
+}) {
+  const [advanced, setAdvanced] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [attempts, setAttempts] = useState(0);
   const [submitting, setSubmitting] = useState(false);
@@ -35,16 +47,12 @@ export function QuizWidget({ question }: { question: PublicQuestion }) {
   async function submit() {
     if (!selected || submitting || done) return;
     setSubmitting(true);
-    const attempt = attempts + 1;
     try {
       const res = await fetch("/api/grade", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          questionId: question.id,
-          choiceId: selected,
-          attempt,
-        }),
+        // The server counts attempts itself; the browser only says what was picked.
+        body: JSON.stringify({ questionId: question.id, choiceId: selected }),
       });
       const data = await res.json();
       if (!data.ok) {
@@ -54,11 +62,12 @@ export function QuizWidget({ question }: { question: PublicQuestion }) {
           kind: "correct",
           choiceId: selected,
           explanation: data.explanation,
+          sourceQuote: data.sourceQuote,
         });
       } else {
         setFeedback({ kind: "incorrect", choiceId: selected, hint: data.hint });
       }
-      setAttempts(attempt);
+      setAttempts((n) => n + 1);
     } catch {
       setFeedback({ kind: "error", message: "Could not reach the grader." });
     } finally {
@@ -85,7 +94,8 @@ export function QuizWidget({ question }: { question: PublicQuestion }) {
       className="my-2 rounded-xl border border-gray-200 bg-white p-4 shadow-sm"
     >
       <p className="mb-1 text-xs font-medium uppercase tracking-wide text-gray-500">
-        {question.objective}
+        Objective {question.objectiveNumber} of {question.objectiveCount} · {question.objectiveTitle} ·
+        Question {question.questionNumber} of {question.questionCount}
       </p>
       <p className="mb-3 text-sm font-semibold text-gray-900">{question.stem}</p>
 
@@ -112,7 +122,25 @@ export function QuizWidget({ question }: { question: PublicQuestion }) {
       {feedback.kind === "correct" && (
         <p role="status" className="mt-3 rounded-lg bg-green-50 p-3 text-sm text-green-900">
           <strong>Correct.</strong> {feedback.explanation}
+          {feedback.sourceQuote && (
+            <span className="mt-2 block border-l-2 border-green-300 pl-2 text-xs italic text-green-800">
+              From the PDF: “{feedback.sourceQuote}”
+            </span>
+          )}
         </p>
+      )}
+      {done && onNext && (
+        <button
+          type="button"
+          disabled={advanced}
+          onClick={() => {
+            setAdvanced(true);
+            onNext();
+          }}
+          className="mt-3 rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-40"
+        >
+          {advanced ? "Loading..." : "Continue"}
+        </button>
       )}
       {feedback.kind === "incorrect" && (
         <p role="status" className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-900">

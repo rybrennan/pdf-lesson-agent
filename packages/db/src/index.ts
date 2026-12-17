@@ -149,3 +149,179 @@ function toPlan(r: {
     status: r.status,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Questions and attempts
+// ---------------------------------------------------------------------------
+
+export type Choice = { id: string; text: string };
+
+export type QuestionRow = {
+  id: string;
+  planId: string;
+  objectiveId: string;
+  position: number;
+  stem: string;
+  choices: Choice[];
+  correctChoiceId: string;
+  explanation: string;
+  hints: string[];
+  sourceQuote: string;
+};
+
+/** What the browser is allowed to see before an answer is graded. */
+export type PublicQuestion = Pick<QuestionRow, "id" | "stem" | "choices"> & {
+  objectiveTitle: string;
+  objectiveNumber: number;
+  objectiveCount: number;
+  questionNumber: number;
+  questionCount: number;
+};
+
+export type NewQuestion = Omit<QuestionRow, "id" | "planId" | "objectiveId" | "position">;
+
+const QUESTION_COLS = `id, plan_id, objective_id, position, stem, choices,
+  correct_choice_id, explanation, hints, source_quote`;
+
+function toQuestion(r: Record<string, unknown>): QuestionRow {
+  return {
+    id: r.id as string,
+    planId: r.plan_id as string,
+    objectiveId: r.objective_id as string,
+    position: r.position as number,
+    stem: r.stem as string,
+    choices: r.choices as Choice[],
+    correctChoiceId: r.correct_choice_id as string,
+    explanation: r.explanation as string,
+    hints: r.hints as string[],
+    sourceQuote: r.source_quote as string,
+  };
+}
+
+export async function getQuestion(id: string): Promise<QuestionRow | null> {
+  const { rows } = await db().query(
+    `select ${QUESTION_COLS} from questions where id = $1`,
+    [id],
+  );
+  return rows[0] ? toQuestion(rows[0]) : null;
+}
+
+export async function getQuestionsForObjective(
+  planId: string,
+  objectiveId: string,
+): Promise<QuestionRow[]> {
+  const { rows } = await db().query(
+    `select ${QUESTION_COLS} from questions
+     where plan_id = $1 and objective_id = $2 order by position`,
+    [planId, objectiveId],
+  );
+  return rows.map(toQuestion);
+}
+
+/**
+ * Saves an objective's questions. If another run already saved them (the
+ * unique constraint fires), the existing rows win and are returned.
+ */
+export async function insertQuestions(
+  planId: string,
+  objectiveId: string,
+  questions: NewQuestion[],
+): Promise<QuestionRow[]> {
+  const client = await db().connect();
+  try {
+    await client.query("begin");
+    for (const [i, q] of questions.entries()) {
+      await client.query(
+        `insert into questions
+           (plan_id, objective_id, position, stem, choices, correct_choice_id,
+            explanation, hints, source_quote)
+         values ($1, $2, $3, $4, $5::jsonb, $6, $7, $8::jsonb, $9)
+         on conflict (plan_id, objective_id, position) do nothing`,
+        [
+          planId,
+          objectiveId,
+          i + 1,
+          q.stem,
+          JSON.stringify(q.choices),
+          q.correctChoiceId,
+          q.explanation,
+          JSON.stringify(q.hints),
+          q.sourceQuote,
+        ],
+      );
+    }
+    await client.query("commit");
+  } catch (err) {
+    await client.query("rollback");
+    throw err;
+  } finally {
+    client.release();
+  }
+  return getQuestionsForObjective(planId, objectiveId);
+}
+
+/** Ids of this plan's questions that already have a correct attempt. */
+export async function getSolvedQuestionIds(planId: string): Promise<Set<string>> {
+  const { rows } = await db().query(
+    `select distinct a.question_id
+     from attempts a join questions q on q.id = a.question_id
+     where q.plan_id = $1 and a.correct`,
+    [planId],
+  );
+  return new Set(rows.map((r) => r.question_id as string));
+}
+
+/**
+ * Records one answer. The attempt number is counted here, on the server,
+ * so the browser cannot choose which hint it gets.
+ */
+export async function recordAttempt(
+  questionId: string,
+  choiceId: string,
+  correct: boolean,
+): Promise<number> {
+  const { rows } = await db().query(
+    `insert into attempts (question_id, choice_id, correct, attempt_no)
+     values ($1, $2, $3,
+       (select count(*) + 1 from attempts where question_id = $1))
+     returning attempt_no`,
+    [questionId, choiceId, correct],
+  );
+  return rows[0].attempt_no as number;
+}
+
+export type ObjectiveResult = {
+  objectiveId: string;
+  questions: number;
+  solved: number;
+  firstTryCorrect: number;
+  wrongAttempts: number;
+};
+
+/** Per-objective tallies for the end-of-lesson report. */
+export async function getResults(planId: string): Promise<ObjectiveResult[]> {
+  const { rows } = await db().query(
+    `select q.objective_id,
+            count(distinct q.id)::int as questions,
+            count(distinct q.id) filter (where a.correct)::int as solved,
+            count(distinct q.id) filter (where a.correct and a.attempt_no = 1)::int as first_try,
+            count(a.id) filter (where a.correct = false)::int as wrong
+     from questions q left join attempts a on a.question_id = q.id
+     where q.plan_id = $1
+     group by q.objective_id`,
+    [planId],
+  );
+  return rows.map((r) => ({
+    objectiveId: r.objective_id as string,
+    questions: r.questions as number,
+    solved: r.solved as number,
+    firstTryCorrect: r.first_try as number,
+    wrongAttempts: r.wrong as number,
+  }));
+}
+
+/** The most recently approved plan for a document. */
+export async function getApprovedPlan(planId: string): Promise<LessonPlanRow | null> {
+  const plan = await getLessonPlan(planId);
+  return plan && plan.status === "approved" ? plan : null;
+}

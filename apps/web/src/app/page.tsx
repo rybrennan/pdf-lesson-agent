@@ -10,7 +10,7 @@ import {
   useInterrupt,
   useRenderTool,
 } from "@copilotkit/react-core/v2";
-import { QuizWidget, type PublicQuestion } from "@/components/QuizWidget";
+import { QuizWidget } from "@/components/QuizWidget";
 import { PlanReview, parsePlanPayload } from "@/components/PlanReview";
 
 type Objective = {
@@ -22,6 +22,8 @@ type Objective = {
 
 /** The slice of agent state this page reads. Mirrors the agent's annotation. */
 type AgentState = {
+  /** Set by the upload panel; the plan tool reads it from state. */
+  documentId?: string;
   lessonPlan?: { id: string; title: string; objectives: Objective[] };
 };
 
@@ -33,6 +35,14 @@ type UploadedDocument = {
 };
 
 export default function LessonPage() {
+  const { agent } = useAgent();
+  const { copilotkit } = useCopilotKit();
+
+  function say(content: string) {
+    agent.addMessage({ id: crypto.randomUUID(), role: "user", content });
+    void copilotkit.runAgent({ agent });
+  }
+
   // Human-in-the-loop: the agent pauses on the proposed lesson plan and this
   // card resumes it with the learner's decision.
   useInterrupt({
@@ -66,11 +76,30 @@ export default function LessonPage() {
       if (status !== "complete") {
         return <p className="my-2 text-sm text-gray-500">Preparing a question...</p>;
       }
-      const question = parsePublicQuestion(result);
-      if (!question) {
+      const parsed = parseQuestionResult(result);
+      if (!parsed) {
         return <p className="my-2 text-sm text-red-700">Could not load the question.</p>;
       }
-      return <QuizWidget question={question} />;
+      if (parsed.kind === "complete") {
+        return <p className="my-2 text-sm text-gray-500">All questions answered. Preparing your report...</p>;
+      }
+      if (parsed.kind === "error") {
+        return <p className="my-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{parsed.message}</p>;
+      }
+      return <QuizWidget question={parsed.question} onNext={() => say("Next question, please.")} />;
+    },
+  });
+
+  // End-of-lesson report card. The numbers come from recorded attempts.
+  useRenderTool({
+    name: "summarizeLesson",
+    parameters: z.object({}),
+    render: ({ status, result }) => {
+      if (status !== "complete") {
+        return <p className="my-2 text-sm text-gray-500">Adding up your results...</p>;
+      }
+      const summary = parseSummary(result);
+      return summary ? <SummaryCard summary={summary} /> : <></>;
     },
   });
 
@@ -104,7 +133,7 @@ export default function LessonPage() {
 }
 
 function Workspace() {
-  const { state } = useCoAgent<AgentState>({ name: "default", initialState: {} });
+  const { state, setState } = useCoAgent<AgentState>({ name: "default", initialState: {} });
   const { agent } = useAgent();
   const { copilotkit } = useCopilotKit();
 
@@ -129,12 +158,15 @@ function Workspace() {
       }
       const uploaded = data.document as UploadedDocument;
       setDoc(uploaded);
-      // Hand off to the agent. It reads the text from Postgres by id, so the
-      // document itself never travels through the chat.
+      // Hand off to the agent. The document id travels in shared state, not
+      // in the chat text, so the model never has to copy an id correctly and
+      // the document itself never passes through the conversation.
+      setState((prev) => ({ ...(prev ?? {}), documentId: uploaded.id, lessonPlan: undefined }));
+      agent.setState({ ...(agent.state ?? {}), documentId: uploaded.id, lessonPlan: undefined });
       agent.addMessage({
         id: crypto.randomUUID(),
         role: "user",
-        content: `I uploaded "${uploaded.filename}" (document id: ${uploaded.id}). Please propose a lesson plan.`,
+        content: `I uploaded "${uploaded.filename}". Please propose a lesson plan.`,
       });
       await copilotkit.runAgent({ agent });
     } catch (err) {
@@ -215,13 +247,47 @@ function Workspace() {
   );
 }
 
-function parsePublicQuestion(result: unknown): PublicQuestion | null {
-  const schema = z.object({
-    id: z.string(),
-    objective: z.string(),
-    stem: z.string(),
-    choices: z.array(z.object({ id: z.string(), text: z.string() })).min(2),
-  });
+const PublicQuestionSchema = z.object({
+  id: z.string(),
+  stem: z.string(),
+  choices: z.array(z.object({ id: z.string(), text: z.string() })).min(2),
+  objectiveTitle: z.string(),
+  objectiveNumber: z.number(),
+  objectiveCount: z.number(),
+  questionNumber: z.number(),
+  questionCount: z.number(),
+});
+
+const QuestionResultSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("question"), question: PublicQuestionSchema }),
+  z.object({ kind: z.literal("complete"), message: z.string() }),
+  z.object({ kind: z.literal("error"), message: z.string() }),
+]);
+
+const SummarySchema = z.object({
+  kind: z.literal("summary"),
+  title: z.string(),
+  totals: z.object({
+    questions: z.number(),
+    solved: z.number(),
+    firstTryCorrect: z.number(),
+    wrongAttempts: z.number(),
+  }),
+  byObjective: z.array(
+    z.object({
+      objective: z.string(),
+      difficulty: z.string(),
+      questions: z.number(),
+      solved: z.number(),
+      firstTryCorrect: z.number(),
+      wrongAttempts: z.number(),
+    }),
+  ),
+});
+type Summary = z.infer<typeof SummarySchema>;
+
+/** Tool results arrive as JSON strings. Parse and validate in one place. */
+function parseJson<T>(schema: z.ZodType<T>, result: unknown): T | null {
   try {
     const raw = typeof result === "string" ? JSON.parse(result) : result;
     const parsed = schema.safeParse(raw);
@@ -229,4 +295,31 @@ function parsePublicQuestion(result: unknown): PublicQuestion | null {
   } catch {
     return null;
   }
+}
+const parseQuestionResult = (r: unknown) => parseJson(QuestionResultSchema, r);
+const parseSummary = (r: unknown) => parseJson(SummarySchema, r);
+
+function SummaryCard({ summary }: { summary: Summary }) {
+  const { totals } = summary;
+  return (
+    <div data-testid="summary-card" className="my-2 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+      <p className="text-xs font-medium uppercase tracking-wide text-indigo-600">Lesson report</p>
+      <p className="mt-1 text-sm font-semibold text-gray-900">{summary.title}</p>
+      <p className="mt-2 text-sm text-gray-700">
+        {totals.firstTryCorrect} of {totals.questions} correct on the first try ·{" "}
+        {totals.wrongAttempts} wrong {totals.wrongAttempts === 1 ? "attempt" : "attempts"}
+      </p>
+      <ul className="mt-3 flex flex-col gap-1">
+        {summary.byObjective.map((o) => (
+          <li key={o.objective} className="flex items-center justify-between gap-3 text-sm">
+            <span className="text-gray-800">{o.objective}</span>
+            <span className="shrink-0 text-xs text-gray-500">
+              {o.firstTryCorrect}/{o.questions} first try
+              {o.wrongAttempts > 0 ? ` · ${o.wrongAttempts} retries` : ""}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 }

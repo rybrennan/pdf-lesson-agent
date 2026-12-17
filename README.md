@@ -154,7 +154,7 @@ Answering does not pause the graph. That keeps the chat free while a question is
 
 - A wrong answer never lowers anything. You retry until you get it right.
 - The report counts questions completed.
-- Retries are recorded per objective. They are used only to pick what the study tips focus on.
+- The report lists retries per objective. They show where a second look may help and they shape the study tips.
 
 **What the browser can see:**
 
@@ -164,7 +164,7 @@ Answering does not pause the graph. That keeps the chat free while a question is
 | Correct choice | Only after you answer correctly | Yes |
 | Explanation and source quote | Only after you answer correctly | Yes |
 | Stored hints | One per wrong answer | All of them |
-| Attempt count | No | Yes |
+| Attempt count | The number only | Counted and stored |
 
 ### The flow is fixed in code
 

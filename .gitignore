@@ -47,8 +47,7 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# lock files
+# lock files (pnpm-lock.yaml is committed; these are the other managers')
 package-lock.json
-pnpm-lock.yaml
 yarn.lock
 bun.lockb

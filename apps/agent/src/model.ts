@@ -46,4 +46,4 @@ export function getModel(env: NodeJS.ProcessEnv = process.env): BaseChatModel {
     : new ChatOpenAI({ model, temperature: 0, maxRetries: 1 });
 }
 
-export { isRateLimit, retryAfterSeconds, withRateLimitRetry } from "./retry";
+export { isRateLimit, rateLimitMessage, retryAfterSeconds, withRateLimitRetry } from "./retry";

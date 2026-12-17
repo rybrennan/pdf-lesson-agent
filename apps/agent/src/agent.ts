@@ -46,7 +46,7 @@ import {
   type LessonPlanRow,
 } from "@lesson/db";
 import { turnPolicy } from "./policy";
-import { getModel, isRateLimit, withRateLimitRetry } from "./model";
+import { getModel, isRateLimit, rateLimitMessage, withRateLimitRetry } from "./model";
 import { draftLessonPlan } from "./plan";
 import { currentQuestion, nextQuestion } from "./lesson";
 import { fallbackFor, guardReply, makeReader, rewriteInstruction, tutorSystemPrompt } from "./tutor";
@@ -338,7 +338,7 @@ async function chat(state: AgentState, config: RunnableConfig) {
       messages: [
         new AIMessage({
           content: isRateLimit(err)
-            ? "The model provider is rate limiting this key right now. Give it a minute and send your message again."
+            ? rateLimitMessage(err)
             : "I hit an error reaching the model. Please try that again.",
         }),
       ],

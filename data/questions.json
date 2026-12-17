@@ -1,0 +1,19 @@
+[
+  {
+    "id": "exp-q1",
+    "objective": "Activation functions",
+    "stem": "What is the primary purpose of an activation function in a neural network?",
+    "choices": [
+      { "id": "a", "text": "To initialize the network weights" },
+      { "id": "b", "text": "To introduce non-linearity" },
+      { "id": "c", "text": "To calculate the loss function" },
+      { "id": "d", "text": "To normalize the training dataset" }
+    ],
+    "correctChoiceId": "b",
+    "explanation": "Without a non-linear activation, stacked layers collapse into a single linear map, so the network could not model curved relationships.",
+    "hints": [
+      "Think about what would happen if every layer only did a weighted sum.",
+      "Several linear steps in a row are still one linear step. What has to change for depth to matter?"
+    ]
+  }
+]

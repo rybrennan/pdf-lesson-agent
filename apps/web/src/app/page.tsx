@@ -2,7 +2,9 @@
 
 import { useCoAgent, useCopilotAction } from "@copilotkit/react-core";
 import { CopilotKitCSSProperties, CopilotSidebar } from "@copilotkit/react-ui";
-import { useInterrupt } from "@copilotkit/react-core/v2";
+import { useInterrupt, useRenderTool } from "@copilotkit/react-core/v2";
+import { z } from "zod";
+import { QuizWidget, type PublicQuestion } from "@/components/QuizWidget";
 import { useState } from "react";
 
 export default function CopilotKitPage() {
@@ -32,6 +34,24 @@ export default function CopilotKitPage() {
     },
     [setThemeColor],
   );
+
+  // Quiz widget: generative UI for the agent's backend `presentQuestion`
+  // tool. The tool takes no arguments from the model; its RESULT is the
+  // public half of a question (no answer key), which we render here.
+  useRenderTool({
+    name: "presentQuestion",
+    parameters: z.object({}),
+    render: ({ status, result }) => {
+      if (status !== "complete") {
+        return <p className="my-2 text-sm text-gray-500">Preparing a question...</p>;
+      }
+      const question = parsePublicQuestion(result);
+      if (!question) {
+        return <p className="my-2 text-sm text-red-700">Could not load the question.</p>;
+      }
+      return <QuizWidget question={question} />;
+    },
+  });
 
   // 🪁 Interrupts: Handle human-in-the-loop confirmations from the agent
   // https://docs.copilotkit.ai/coagents/human-in-the-loop (useInterrupt)
@@ -157,6 +177,22 @@ const APPROVE_LABELS: Record<InterruptPayload["action"], string> = {
 type ParseResult =
   | { ok: true; value: InterruptPayload }
   | { ok: false; reason: string };
+
+function parsePublicQuestion(result: unknown): PublicQuestion | null {
+  const schema = z.object({
+    id: z.string(),
+    objective: z.string(),
+    stem: z.string(),
+    choices: z.array(z.object({ id: z.string(), text: z.string() })).min(2),
+  });
+  try {
+    const raw = typeof result === "string" ? JSON.parse(result) : result;
+    const parsed = schema.safeParse(raw);
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
 
 function parseInterruptPayload(raw: unknown): ParseResult {
   // CopilotKit delivers the LangGraph interrupt value JSON-stringified

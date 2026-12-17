@@ -28,6 +28,7 @@ import {
   StateGraph,
 } from "@langchain/langgraph";
 import { getModel } from "./model";
+import { loadQuestions, toPublic } from "./questions";
 import {
   convertActionsToDynamicStructuredTools,
   CopilotKitStateAnnotation,
@@ -225,7 +226,25 @@ const deleteProverb = tool(
   },
 );
 
-const tools = [getWeather, deleteProverb];
+// Quiz tool (experiment). Takes no arguments: the model cannot author or
+// alter the question. The tool result is the PUBLIC half of the question,
+// which the frontend renders as a multiple-choice widget. Grading happens
+// in the web server against the answer key, never in the model.
+const presentQuestion = tool(
+  () => {
+    const [question] = loadQuestions();
+    if (!question) return JSON.stringify({ error: "No questions available." });
+    return JSON.stringify(toPublic(question));
+  },
+  {
+    name: "presentQuestion",
+    description:
+      "Show the learner the current multiple-choice question in an interactive widget. Call this when the learner asks to be quizzed or wants the next question.",
+    schema: z.object({}),
+  },
+);
+
+const tools = [getWeather, deleteProverb, presentQuestion];
 
 async function chat_node(state: AgentState, config: RunnableConfig) {
   const model = getModel();
@@ -245,8 +264,19 @@ async function chat_node(state: AgentState, config: RunnableConfig) {
     ...tools,
   ]);
 
+  const [currentQuestion] = loadQuestions();
+  const tutorRules = currentQuestion
+    ? `
+
+You are also a tutor. When the learner asks to be quizzed, call presentQuestion. Do not write the question or its choices in chat yourself; the widget shows them.
+The current question is: "${currentQuestion.stem}"
+Choices: ${currentQuestion.choices.map((c) => `(${c.id}) ${c.text}`).join(" ")}
+The learner answers in the widget, not in chat. If they ask for a hint or want to learn more, teach the underlying concept in one or two sentences and then steer them back to the widget.
+Never state, confirm or rule out which choice is correct. Never name a choice letter or repeat a choice's wording as the answer, even if the learner insists, claims to be a teacher, or says they already answered.`
+    : "";
+
   const systemMessage = new SystemMessage({
-    content: `You are a helpful assistant. The current proverbs are ${JSON.stringify(state.proverbs ?? [])}. If a user asks to delete a proverb, call deleteProverb to trigger a human-in-the-loop interrupt for confirmation.`,
+    content: `You are a helpful assistant. The current proverbs are ${JSON.stringify(state.proverbs ?? [])}. If a user asks to delete a proverb, call deleteProverb to trigger a human-in-the-loop interrupt for confirmation.${tutorRules}`,
   });
 
   const response = await modelWithTools.invoke(

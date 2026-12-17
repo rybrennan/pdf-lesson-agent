@@ -325,3 +325,12 @@ export async function getApprovedPlan(planId: string): Promise<LessonPlanRow | n
   const plan = await getLessonPlan(planId);
   return plan && plan.status === "approved" ? plan : null;
 }
+
+/** True once the learner has answered this question correctly. */
+export async function isSolved(questionId: string): Promise<boolean> {
+  const { rows } = await db().query(
+    `select 1 from attempts where question_id = $1 and correct limit 1`,
+    [questionId],
+  );
+  return rows.length > 0;
+}

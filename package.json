@@ -8,7 +8,9 @@
   "scripts": {
     "dev": "turbo run dev",
     "build": "turbo run build",
-    "lint": "turbo run lint"
+    "lint": "turbo run lint",
+    "eval": "pnpm --filter lesson-agent eval",
+    "test": "pnpm --filter lesson-agent test"
   },
   "devDependencies": {
     "@langchain/langgraph-cli": "^1.0.4",

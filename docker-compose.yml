@@ -1,0 +1,23 @@
+# Postgres for local development. The schema is applied on first start.
+#   docker compose up -d
+# Then use: DATABASE_URL=postgresql://postgres:postgres@localhost:5433/lesson_agent
+services:
+  db:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: lesson_agent
+    ports:
+      - "5433:5432" # 5433 on the host so it never collides with a local Postgres
+    volumes:
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - lesson_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d lesson_agent"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  lesson_db:

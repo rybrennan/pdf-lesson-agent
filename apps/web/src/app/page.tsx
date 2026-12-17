@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { useCoAgent } from "@copilotkit/react-core";
 import { CopilotChat } from "@copilotkit/react-ui";
@@ -10,7 +10,8 @@ import {
   useInterrupt,
   useRenderTool,
 } from "@copilotkit/react-core/v2";
-import { QuizWidget } from "@/components/QuizWidget";
+import { PROGRESS_EVENT, QuizWidget } from "@/components/QuizWidget";
+import { startNewLesson } from "@/components/Providers";
 import { PlanReview, parsePlanPayload } from "@/components/PlanReview";
 
 type Objective = {
@@ -160,6 +161,36 @@ function Workspace() {
   const [error, setError] = useState<string | null>(null);
 
   const plan = state?.lessonPlan;
+  const planId = plan?.id;
+
+  // The plan doubles as the lesson's todo list. Progress is read from the
+  // server (counted from recorded answers), never tracked in the browser.
+  const [progress, setProgress] = useState<Record<string, { questions: number; solved: number }>>({});
+  useEffect(() => {
+    if (!planId) {
+      setProgress({});
+      return;
+    }
+    let cancelled = false;
+    async function refresh() {
+      try {
+        const res = await fetch(`/api/progress?planId=${planId}`);
+        const data = await res.json();
+        if (cancelled || !data.ok) return;
+        const next: Record<string, { questions: number; solved: number }> = {};
+        for (const o of data.objectives) next[o.objectiveId] = o;
+        setProgress(next);
+      } catch {
+        // Progress is a nicety; the lesson itself does not depend on it.
+      }
+    }
+    void refresh();
+    window.addEventListener(PROGRESS_EVENT, refresh);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(PROGRESS_EVENT, refresh);
+    };
+  }, [planId]);
 
   async function upload(file: File) {
     setBusy(true);
@@ -197,7 +228,18 @@ function Workspace() {
 
   return (
     <div className="mx-auto max-w-2xl px-6 py-10">
-      <h1 className="text-2xl font-semibold text-slate-900">PDF to lesson</h1>
+      <div className="flex items-center justify-between gap-4">
+        <h1 className="text-2xl font-semibold text-slate-900">PDF to lesson</h1>
+        {(plan || doc) && (
+          <button
+            type="button"
+            onClick={startNewLesson}
+            className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700"
+          >
+            Start over
+          </button>
+        )}
+      </div>
       <p className="mt-1 text-sm text-slate-600">
         Upload a document. The agent proposes a plan, you approve it, then it
         quizzes you one objective at a time.
@@ -239,18 +281,42 @@ function Workspace() {
           <div data-testid="approved-plan">
             <p className="mt-2 text-sm font-medium text-slate-900">{plan.title}</p>
             <ol className="mt-3 flex flex-col gap-2">
-              {plan.objectives.map((o, i) => (
-                <li key={o.id} className="flex items-start gap-3 text-sm">
-                  <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-slate-300 text-xs text-slate-500">
-                    {i + 1}
-                  </span>
-                  <span>
-                    <span className="font-medium text-slate-900">{o.title}</span>
-                    <span className="ml-2 text-xs text-slate-500">{o.difficulty}</span>
-                    <span className="block text-slate-600">{o.summary}</span>
-                  </span>
-                </li>
-              ))}
+              {plan.objectives.map((o, i) => {
+                const p = progress[o.id];
+                const done = !!p && p.questions > 0 && p.solved === p.questions;
+                const started = !!p && p.questions > 0;
+                return (
+                  <li
+                    key={o.id}
+                    data-testid="plan-objective"
+                    data-done={done}
+                    className="flex items-start gap-3 text-sm"
+                  >
+                    <span
+                      aria-hidden
+                      className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-xs ${
+                        done
+                          ? "border-green-600 bg-green-600 text-white"
+                          : "border-slate-300 text-slate-500"
+                      }`}
+                    >
+                      {done ? "✓" : i + 1}
+                    </span>
+                    <span>
+                      <span className={`font-medium ${done ? "text-slate-500 line-through" : "text-slate-900"}`}>
+                        {o.title}
+                      </span>
+                      <span className="ml-2 text-xs text-slate-500">{o.difficulty}</span>
+                      {started && (
+                        <span className="ml-2 text-xs text-slate-500">
+                          {done ? "done" : `${p.solved} of ${p.questions} answered`}
+                        </span>
+                      )}
+                      <span className="block text-slate-600">{o.summary}</span>
+                    </span>
+                  </li>
+                );
+              })}
             </ol>
           </div>
         ) : (
@@ -323,16 +389,18 @@ function SummaryCard({ summary }: { summary: Summary }) {
       <p className="text-xs font-medium uppercase tracking-wide text-indigo-600">Lesson report</p>
       <p className="mt-1 text-sm font-semibold text-gray-900">{summary.title}</p>
       <p className="mt-2 text-sm text-gray-700">
-        {totals.firstTryCorrect} of {totals.questions} correct on the first try ·{" "}
-        {totals.wrongAttempts} wrong {totals.wrongAttempts === 1 ? "attempt" : "attempts"}
+        {totals.solved} of {totals.questions} questions completed
+      </p>
+      <p className="mt-1 text-xs text-gray-500">
+        Retries are not counted against you. They only show where a second look may help.
       </p>
       <ul className="mt-3 flex flex-col gap-1">
         {summary.byObjective.map((o) => (
           <li key={o.objective} className="flex items-center justify-between gap-3 text-sm">
             <span className="text-gray-800">{o.objective}</span>
             <span className="shrink-0 text-xs text-gray-500">
-              {o.firstTryCorrect}/{o.questions} first try
-              {o.wrongAttempts > 0 ? ` · ${o.wrongAttempts} retries` : ""}
+              {o.solved}/{o.questions} done
+              {o.wrongAttempts > 0 ? ` · ${o.wrongAttempts} ${o.wrongAttempts === 1 ? "retry" : "retries"}` : ""}
             </span>
           </li>
         ))}

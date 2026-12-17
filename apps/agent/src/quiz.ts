@@ -5,7 +5,7 @@
  * drafts are rejected and retried with the reasons fed back.
  */
 import { z } from "zod";
-import { withRateLimitRetry } from "./model";
+import { withRateLimitRetry } from "./retry";
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import type { NewQuestion, Objective } from "@lesson/db";
 import { findLeak, isGrounded, normalize } from "./grounding";
@@ -114,6 +114,45 @@ export function validateQuestions(
   return problems;
 }
 
+/** A hint that cannot give anything away: it only points at the source. */
+export function safeHint(objectiveTitle: string): string {
+  return `Re-read the part of the document about "${objectiveTitle}" and compare each choice against it.`;
+}
+
+/** Replace every hint that fails the leak check with a safe one. */
+export function replaceLeakingHints(draft: DraftQuestions, objectiveTitle: string): DraftQuestions {
+  return {
+    questions: draft.questions.map((q) => {
+      if (q.correctIndex < 0 || q.correctIndex >= q.choices.length) return q;
+      const asQuestion = {
+        choices: q.choices.map((text, j) => ({ id: CHOICE_IDS[j], text })),
+        correctChoiceId: CHOICE_IDS[q.correctIndex],
+      };
+      return {
+        ...q,
+        hints: q.hints.map((h) => (findLeak(h, asQuestion) ? safeHint(objectiveTitle) : h)),
+      };
+    }),
+  };
+}
+
+/** The questions that pass every check when judged one at a time. */
+export function keepValidQuestions(draft: DraftQuestions, documentText: string): DraftQuestions {
+  const seen = new Set<string>();
+  return {
+    questions: draft.questions.filter((q) => {
+      const stem = normalize(q.stem);
+      if (seen.has(stem)) return false;
+      const problems = validateQuestions({ questions: [q] }, documentText).filter(
+        (p) => !p.startsWith("Expected exactly"),
+      );
+      if (problems.length > 0) return false;
+      seen.add(stem);
+      return true;
+    }),
+  };
+}
+
 export type QuestionsResult =
   | { ok: true; questions: NewQuestion[]; attempts: number }
   | { ok: false; problems: string[]; attempts: number };
@@ -157,6 +196,22 @@ export async function generateQuestions(args: {
     }
 
     problems = validateQuestions(draft, text);
+    // Last attempt: a leaking hint is repairable without the model, so swap
+    // it for a plain pointer back to the document rather than fail the
+    // whole objective. Anything else (grounding, structure) still fails.
+    if (problems.length > 0 && attempt === MAX_ATTEMPTS) {
+      draft = replaceLeakingHints(draft, objective.title);
+      problems = validateQuestions(draft, text);
+    }
+    // Still not clean: keep the questions that pass on their own. One
+    // verified question beats two where one cannot be traced to the PDF.
+    if (problems.length > 0 && attempt === MAX_ATTEMPTS) {
+      const kept = keepValidQuestions(draft, text);
+      if (kept.questions.length > 0) {
+        draft = kept;
+        problems = [];
+      }
+    }
     if (problems.length === 0) {
       return {
         ok: true,

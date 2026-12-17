@@ -5,7 +5,7 @@
  * leaves the server except as a correct/incorrect verdict.
  */
 import "server-only";
-import { getQuestion, recordAttempt } from "@lesson/db";
+import { getQuestion, isSolved, recordAttempt } from "@lesson/db";
 
 export type GradeResult =
   | { ok: true; correct: true; explanation: string; sourceQuote: string; attempt: number }
@@ -38,4 +38,20 @@ export async function grade(
   }
   const hint = q.hints[Math.min(attempt, q.hints.length) - 1] ?? "Try again.";
   return { ok: true, correct: false, hint, attempt };
+}
+
+export type SolvedState =
+  | { solved: false }
+  | { solved: true; choiceId: string; explanation: string; sourceQuote: string };
+
+/** The answer and explanation, but only once the question is solved. */
+export async function solvedState(questionId: string): Promise<SolvedState> {
+  const q = await getQuestion(questionId).catch(() => null);
+  if (!q || !(await isSolved(q.id))) return { solved: false };
+  return {
+    solved: true,
+    choiceId: q.correctChoiceId,
+    explanation: q.explanation,
+    sourceQuote: q.sourceQuote,
+  };
 }

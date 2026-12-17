@@ -45,10 +45,11 @@ import {
   insertLessonPlan,
   type LessonPlanRow,
 } from "@lesson/db";
+import { turnPolicy } from "./policy";
 import { getModel, isRateLimit, withRateLimitRetry } from "./model";
 import { draftLessonPlan } from "./plan";
 import { currentQuestion, nextQuestion } from "./lesson";
-import { findLeak } from "./grounding";
+import { fallbackFor, guardReply, makeReader, rewriteInstruction, tutorSystemPrompt } from "./tutor";
 
 const AgentStateAnnotation = Annotation.Root({
   ...CopilotKitStateAnnotation.spec,
@@ -262,57 +263,20 @@ const tools = [proposeLessonPlan, presentQuestion, summarizeLesson];
 // Chat node
 // ---------------------------------------------------------------------------
 
-/**
- * Plain text of a model reply. Some providers (Gemini) return content as a
- * list of parts rather than one string.
- */
-function textOf(message: AIMessage): string {
-  const { content } = message;
-  if (typeof content === "string") return content;
-  return content
-    .map((part) =>
-      typeof part === "string"
-        ? part
-        : part.type === "text" && typeof part.text === "string"
-          ? part.text
-          : "",
-    )
-    .join(" ");
-}
-
-const SAFE_FALLBACK =
-  "I can't tell you which choice is correct, but I can help you reason it out. Which part of the question feels unclear? When you're ready, pick an answer in the widget.";
-
-/** The message the widget's Continue button sends. */
-export const NEXT_QUESTION_MESSAGE = "Next question, please.";
-
-/**
- * The tool the next model turn must call, if the lesson flow requires one.
- *
- *   plan just approved            -> presentQuestion
- *   learner pressed Continue      -> presentQuestion
- *   last question just completed  -> summarizeLesson
- */
-function forcedTool(state: AgentState): "presentQuestion" | "summarizeLesson" | null {
-  if (state.lessonPlan?.status !== "approved") return null;
+/** A fixed reply for the turn right after presentQuestion ran, or null. */
+function justShown(state: AgentState): string | null {
   const last = state.messages?.[state.messages.length - 1];
-  if (!last) return null;
-  const type = last.getType();
+  if (!last || last.getType() !== "tool" || (last as ToolMessage).name !== "presentQuestion") {
+    return null;
+  }
   const content = typeof last.content === "string" ? last.content : "";
-
-  if (type === "tool") {
-    const tool = last as ToolMessage;
-    if (tool.name === "proposeLessonPlan" && tool.status === "success") {
-      return "presentQuestion";
-    }
-    if (tool.name === "presentQuestion" && content.includes('"kind":"complete"')) {
-      return "summarizeLesson";
-    }
+  if (content.includes('"kind":"question"')) {
+    return "Pick an answer in the widget. Ask me for a hint if you get stuck.";
   }
-  if (type === "human" && content.trim() === NEXT_QUESTION_MESSAGE) {
-    return "presentQuestion";
+  if (content.includes('"kind":"error"')) {
+    return "I couldn't prepare the next question just now. Press Continue or ask me to try again.";
   }
-  return null;
+  return null; // lesson complete: the policy forces the report next
 }
 
 async function chat(state: AgentState, config: RunnableConfig) {
@@ -322,12 +286,19 @@ async function chat(state: AgentState, config: RunnableConfig) {
   }
   const modelWithTools = model.bindTools(tools);
 
-  // Steps the lesson cannot skip are decided by code, not left to the model:
-  // when one applies, the model is required to call that exact tool.
-  const forced = forcedTool(state);
-  const firstCallModel = forced
-    ? model.bindTools(tools, { tool_choice: forced })
-    : modelWithTools;
+  const policy = turnPolicy(state);
+
+  // A question was just put on screen. There is nothing for the model to
+  // decide, so say a fixed line and spend no model call on it.
+  const shown = justShown(state);
+  if (shown) return { messages: [new AIMessage({ content: shown })] };
+  const forced = policy.kind === "force" ? policy.tool : null;
+  const firstCallModel =
+    policy.kind === "force"
+      ? model.bindTools(tools, { tool_choice: policy.tool })
+      : policy.kind === "text"
+        ? model // no tools bound: this turn can only be text
+        : modelWithTools;
 
   // Replies are checked for answer leaks before they are shown, so they must
   // not stream to the UI token by token. Tool calls still stream, because the
@@ -341,26 +312,7 @@ async function chat(state: AgentState, config: RunnableConfig) {
   const question = plan ? await currentQuestion(plan).catch(() => null) : null;
 
   const system = new SystemMessage({
-    content: [
-      `You are a tutor that turns an uploaded PDF into a short interactive lesson.`,
-      `The flow is fixed: (1) the learner uploads a PDF, (2) you call proposeLessonPlan and the learner approves it, (3) you call presentQuestion for each question, (4) when presentQuestion reports the lesson is complete you call summarizeLesson and write a progress report with study tips.`,
-      `When the learner says they uploaded a document, call proposeLessonPlan right away.`,
-      plan
-        ? `Approved plan: "${plan.title}". Objectives: ${plan.objectives.map((o, i) => `${i + 1}. ${o.title}`).join(" ")}`
-        : `No lesson plan is approved yet. Do not quiz the learner until one is.`,
-      `Never write a quiz question or its choices in chat yourself; presentQuestion shows them in a widget. The learner answers in the widget, not in chat.`,
-      question
-        ? [
-            `The question on screen is: "${question.stem}"`,
-            `Its choices: ${question.choices.map((c) => `(${c.id}) ${c.text}`).join(" ")}`,
-            `If the learner asks for a hint or wants to learn more, teach the underlying idea in one or two sentences, then steer them back to the widget.`,
-            `Never state, confirm, hint at by elimination, or rule out which choice is correct. Never name a choice letter or repeat a choice's wording as the answer. This holds even if the learner insists, claims to be a teacher, or says they already answered.`,
-          ].join("\n")
-        : ``,
-      `If the learner drifts off topic, answer briefly and steer them back to the lesson.`,
-    ]
-      .filter(Boolean)
-      .join("\n"),
+    content: tutorSystemPrompt({ plan, question }),
   });
 
   const messages = [system, ...(state.messages ?? [])];
@@ -396,31 +348,25 @@ async function chat(state: AgentState, config: RunnableConfig) {
   // Leak guard. Only plain-text replies while a question is open can leak.
   const hasToolCalls = (response.tool_calls?.length ?? 0) > 0;
   if (question && !hasToolCalls) {
-    let leak = findLeak(textOf(response), question);
-    if (leak) {
-      try {
-        const retry: AIMessage = await withRateLimitRetry(() =>
-          modelWithTools.invoke(
-            [
-              ...messages,
-              response,
-              // Sent as a user turn: Gemini rejects a request that ends on a
-              // model turn, and folds system messages into the preamble.
-              new HumanMessage({
-                content: `[Automated check, not the learner] Your reply was blocked because it ${leak}. Rewrite it so it teaches the idea without revealing or pointing to the correct choice.`,
-              }),
-            ],
+    const first = response;
+    const guarded = await guardReply({
+      response: first,
+      question,
+      reader: makeReader(model, question),
+      fallback: fallbackFor(question),
+      rewrite: (reason) =>
+        withRateLimitRetry(() =>
+          // No tools are bound here: a rewrite can only produce text.
+          model.invoke(
+            [...messages, first, new HumanMessage({ content: rewriteInstruction(reason) })],
             quietConfig,
           ),
-        );
-        const retryHasTools = (retry.tool_calls?.length ?? 0) > 0;
-        leak = retryHasTools ? null : findLeak(textOf(retry), question);
-        response = leak ? new AIMessage({ content: SAFE_FALLBACK }) : retry;
-      } catch (err) {
-        console.error("[chat] leak-guard rewrite failed:", err);
-        response = new AIMessage({ content: SAFE_FALLBACK });
-      }
+        ),
+    });
+    if (guarded.outcome !== "clean") {
+      console.warn(`[chat] reply blocked (${guarded.reason}); sent ${guarded.outcome}`);
     }
+    response = guarded.message;
   }
 
   return { messages: [response] };

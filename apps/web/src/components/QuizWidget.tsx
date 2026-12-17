@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export type PublicQuestion = {
   id: string;
@@ -28,6 +28,9 @@ type Feedback =
  * agent's graph is not paused while this is on screen, so the chat stays
  * free for hint requests.
  */
+/** Fired on window after every graded answer. */
+export const PROGRESS_EVENT = "lesson:progress";
+
 export function QuizWidget({
   question,
   onNext,
@@ -37,6 +40,29 @@ export function QuizWidget({
   onNext?: () => void;
 }) {
   const [advanced, setAdvanced] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  // A widget restored after a page reload starts blank. If the server says
+  // this question is already solved, show it as done instead of asking again.
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`/api/grade?questionId=${question.id}`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (cancelled || !data.ok || !data.solved) return;
+        setSelected(data.choiceId);
+        setFeedback({
+          kind: "correct",
+          choiceId: data.choiceId,
+          explanation: data.explanation,
+          sourceQuote: data.sourceQuote,
+        });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [question.id]);
   const [selected, setSelected] = useState<string | null>(null);
   const [attempts, setAttempts] = useState(0);
   const [submitting, setSubmitting] = useState(false);
@@ -68,6 +94,8 @@ export function QuizWidget({
         setFeedback({ kind: "incorrect", choiceId: selected, hint: data.hint });
       }
       setAttempts((n) => n + 1);
+      // Let the plan checklist on the page refresh its progress.
+      window.dispatchEvent(new Event(PROGRESS_EVENT));
     } catch {
       setFeedback({ kind: "error", message: "Could not reach the grader." });
     } finally {
@@ -90,6 +118,7 @@ export function QuizWidget({
 
   return (
     <div
+      ref={rootRef}
       data-testid="quiz-widget"
       className="my-2 rounded-xl border border-gray-200 bg-white p-4 shadow-sm"
     >
@@ -136,6 +165,12 @@ export function QuizWidget({
           onClick={() => {
             setAdvanced(true);
             onNext();
+            // If no new question shows up (the model call failed or was rate
+            // limited), give the button back instead of leaving it stuck.
+            window.setTimeout(() => {
+              const all = document.querySelectorAll('[data-testid="quiz-widget"]');
+              if (all[all.length - 1] === rootRef.current) setAdvanced(false);
+            }, 25_000);
           }}
           className="mt-3 rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-40"
         >

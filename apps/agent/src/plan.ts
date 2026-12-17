@@ -6,7 +6,7 @@
  * model or a database.
  */
 import { z } from "zod";
-import { withRateLimitRetry } from "./model";
+import { withRateLimitRetry } from "./retry";
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import type { Objective } from "@lesson/db";
 import { isGrounded, normalize } from "./grounding";

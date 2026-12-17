@@ -229,7 +229,7 @@ The first guard I wrote matched words from the correct choice. It stopped nothin
 
 The guard that worked adds a blind reader. It is a second model call that sees the question and the tutor's reply but not the answer key. It names the one choice the reply leads to or says it cannot tell. Code then compares that pick with the key. A match means the reply gave the answer away, so it is blocked and rewritten once. If the rewrite fails too, the learner gets a stored hint. Stored hints passed the word rules when the question was written.
 
-The network stream is filtered too. The agent connector forwards raw agent events to the browser by default. Those events carried drafted questions with their answer keys. The server route in `apps/web/src/app/api/copilotkit/route.ts` now drops them.
+The network stream is filtered too. The agent connector forwards raw agent events to the browser by default. The model library adds events of its own. Both kinds carried drafted questions with their answer keys. The server route in `apps/web/src/app/api/copilotkit/route.ts` drops them. I checked that by recording every response the browser received across a full lesson.
 
 Replies are held until they pass. They are not streamed word by word, because a leaked answer cannot be unsent.
 

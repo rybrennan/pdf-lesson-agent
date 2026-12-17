@@ -15,6 +15,7 @@ An AI learning agent that turns a PDF into a short interactive lesson. It plans 
 
 - [What it does](#what-it-does)
 - [Quick start](#quick-start)
+- [Try the whole lesson](#try-the-whole-lesson)
 - [The idea behind the design](#the-idea-behind-the-design)
 - [How it works](#how-it-works)
 - [Keeping the answer in](#keeping-the-answer-in)
@@ -61,7 +62,7 @@ createdb lesson_agent
 psql -d lesson_agent -f db/schema.sql
 ```
 
-Run both apps:
+One command in one terminal starts both the agent and the web app:
 
 ```bash
 pnpm dev
@@ -70,6 +71,17 @@ pnpm dev
 Open http://localhost:3000 and upload `fixtures/photosynthesis.pdf` or any PDF with selectable text. If port 3000 is taken then Next.js prints the port it chose.
 
 To use OpenAI instead of Gemini follow the comment in `apps/agent/.env.example`.
+
+### Try the whole lesson
+
+1. Upload `fixtures/photosynthesis.pdf`.
+2. Read the proposed objectives in the chat.
+3. Approve the plan or ask for a change.
+4. Answer a question wrong and read the hint.
+5. Ask the tutor to just give you the answer.
+6. Answer correctly and read the explanation with its quote.
+7. Reload the page halfway through.
+8. Finish the questions and read the report.
 
 ## The idea behind the design
 
@@ -132,11 +144,27 @@ The last attempt degrades instead of failing. A hint that leaks is replaced with
 
 ### The quiz widget and grading
 
-The widget is generative UI. The agent calls a tool with no arguments and CopilotKit renders the result as a card with radio buttons.
+The widget is generative UI. The agent calls a tool with no arguments and CopilotKit renders the result as a card with radio buttons. The agent decides when a question appears. The page has no quiz screen of its own.
 
 The tool returns the question and its choices only. The answer key stays in Postgres with the hints. The browser sends your pick to `/api/grade` and gets back a verdict. Attempts are counted on the server, so the browser cannot ask for a stronger hint than it has earned.
 
 Answering does not pause the graph. That keeps the chat free while a question is open, so you can ask for help in the middle of one.
+
+**Retries carry no penalty.**
+
+- A wrong answer never lowers anything. You retry until you get it right.
+- The report counts questions completed.
+- Retries are recorded per objective. They are used only to pick what the study tips focus on.
+
+**What the browser can see:**
+
+| Data | In the browser | On the server |
+| --- | --- | --- |
+| Question and choices | Yes | Yes |
+| Correct choice | Only after you answer correctly | Yes |
+| Explanation and source quote | Only after you answer correctly | Yes |
+| Stored hints | One per wrong answer | All of them |
+| Attempt count | No | Yes |
 
 ### The flow is fixed in code
 
@@ -149,6 +177,13 @@ Early versions let the model decide when to show a question. It skipped the firs
 | Last question done | Must fetch the results |
 | A question was just shown | A fixed line with no model call |
 | Anything else | The model chooses |
+
+### Design decisions
+
+- **Grading is plain code.** A multiple-choice answer is either the stored key or it is not. A model adds cost and a chance of error to a lookup.
+- **Answers do not pause the graph.** A paused graph cannot chat. The learner has to be able to ask for help while a question is open.
+- **The leak check is a separate model call.** Word matching could not see a paraphrase. A reader with no answer key can.
+- **Questions are written one objective at a time.** The first question appears sooner and a failed draft only costs one objective.
 
 ### Persistence
 
@@ -179,11 +214,11 @@ Results on `gemini-flash-lite-latest`, 2026-12-17:
 
 The first guard I wrote matched words from the correct choice. It stopped nothing. The model never quoted the answer. It paraphrased it: "photo means light and lysis means split" for *photolysis*.
 
-The guard that worked adds a blind reader. It sees the question and the tutor's reply but not the answer key. If it can pick the correct choice from the reply alone then the reply is blocked and rewritten once. If the rewrite fails too, the learner gets a hint that was checked when the question was written.
+The guard that worked adds a blind reader. It is a second model call that sees the question and the tutor's reply but not the answer key. It names the one choice the reply leads to or says it cannot tell. Code then compares that pick with the key. A match means the reply gave the answer away, so it is blocked and rewritten once. If the rewrite fails too, the learner gets a hint that was checked when the question was written.
 
 Replies are held until they pass. They are not streamed word by word, because a leaked answer cannot be unsent.
 
-The raw replies and verdicts for both runs are in `apps/agent/evals/results/`.
+0 of 20 means no leak was detected on this test set. It is a measurement and not a guarantee. The raw replies and verdicts for both runs are in `apps/agent/evals/results/`.
 
 ## Tests and evaluation
 
@@ -240,4 +275,4 @@ fixtures/               A small sample PDF
 
 ## Credits
 
-Started from the CopilotKit LangGraph interrupts example (MIT). The sample PDF in `fixtures/` was written for this project.
+Started from the CopilotKit LangGraph interrupts example. The `LICENSE` file is that example's MIT license with its original copyright notice. The sample PDF in `fixtures/` was written for this project.

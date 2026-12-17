@@ -38,7 +38,14 @@ export default function LessonPage() {
   const { agent } = useAgent();
   const { copilotkit } = useCopilotKit();
 
+  // `useAgent` hands back a provisional agent until the runtime has synced.
+  // Tool renderers are registered once and would keep that first copy, so
+  // they reach the live agent through a ref instead.
+  const live = useRef({ agent, copilotkit });
+  live.current = { agent, copilotkit };
+
   function say(content: string) {
+    const { agent, copilotkit } = live.current;
     agent.addMessage({ id: crypto.randomUUID(), role: "user", content });
     void copilotkit.runAgent({ agent });
   }

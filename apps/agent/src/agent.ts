@@ -10,6 +10,7 @@
  *   - the answer key lives in Postgres and is graded by the web server
  *   - tutor replies are checked for answer leaks before the learner sees them
  */
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { RunnableConfig } from "@langchain/core/runnables";
 import { tool } from "@langchain/core/tools";
@@ -282,12 +283,51 @@ function textOf(message: AIMessage): string {
 const SAFE_FALLBACK =
   "I can't tell you which choice is correct, but I can help you reason it out. Which part of the question feels unclear? When you're ready, pick an answer in the widget.";
 
+/** The message the widget's Continue button sends. */
+export const NEXT_QUESTION_MESSAGE = "Next question, please.";
+
+/**
+ * The tool the next model turn must call, if the lesson flow requires one.
+ *
+ *   plan just approved            -> presentQuestion
+ *   learner pressed Continue      -> presentQuestion
+ *   last question just completed  -> summarizeLesson
+ */
+function forcedTool(state: AgentState): "presentQuestion" | "summarizeLesson" | null {
+  if (state.lessonPlan?.status !== "approved") return null;
+  const last = state.messages?.[state.messages.length - 1];
+  if (!last) return null;
+  const type = last.getType();
+  const content = typeof last.content === "string" ? last.content : "";
+
+  if (type === "tool") {
+    const tool = last as ToolMessage;
+    if (tool.name === "proposeLessonPlan" && tool.status === "success") {
+      return "presentQuestion";
+    }
+    if (tool.name === "presentQuestion" && content.includes('"kind":"complete"')) {
+      return "summarizeLesson";
+    }
+  }
+  if (type === "human" && content.trim() === NEXT_QUESTION_MESSAGE) {
+    return "presentQuestion";
+  }
+  return null;
+}
+
 async function chat(state: AgentState, config: RunnableConfig) {
   const model = getModel();
   if (typeof model.bindTools !== "function") {
     throw new Error("The configured chat model does not support tool calling.");
   }
   const modelWithTools = model.bindTools(tools);
+
+  // Steps the lesson cannot skip are decided by code, not left to the model:
+  // when one applies, the model is required to call that exact tool.
+  const forced = forcedTool(state);
+  const firstCallModel = forced
+    ? model.bindTools(tools, { tool_choice: forced })
+    : modelWithTools;
 
   // Replies are checked for answer leaks before they are shown, so they must
   // not stream to the UI token by token. Tool calls still stream, because the
@@ -327,8 +367,18 @@ async function chat(state: AgentState, config: RunnableConfig) {
   let response: AIMessage;
   try {
     response = await withRateLimitRetry(() =>
-      modelWithTools.invoke(messages, quietConfig),
+      firstCallModel.invoke(messages, quietConfig),
     );
+    // Belt and braces: if the provider ignored the requirement, make the
+    // call ourselves rather than leave the learner without a question.
+    if (forced && !response.tool_calls?.some((c) => c.name === forced)) {
+      response = new AIMessage({
+        content: "",
+        tool_calls: [
+          { name: forced, args: {}, id: `forced_${randomUUID()}`, type: "tool_call" },
+        ],
+      });
+    }
   } catch (err) {
     // Never leave the learner staring at a spinner: say what happened.
     console.error("[chat] model call failed:", err);

@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { z } from "zod";
 import { useCoAgent } from "@copilotkit/react-core";
-import { CopilotSidebar } from "@copilotkit/react-ui";
+import { CopilotChat } from "@copilotkit/react-ui";
 import {
   useAgent,
   useCopilotKit,
@@ -124,17 +124,27 @@ export default function LessonPage() {
   });
 
   return (
-    <main className="min-h-screen bg-slate-50">
-      <Workspace />
-      <CopilotSidebar
-        defaultOpen
-        clickOutsideToClose={false}
-        labels={{
-          title: "Learning assistant",
-          initial:
-            "Upload a PDF and I'll turn it into a lesson. I'll propose a plan first and wait for your approval.",
-        }}
-      />
+    // Two columns on wide screens, stacked on narrow ones. The chat is part
+    // of the page layout, so it can never cover the upload and plan panels.
+    <main className="min-h-screen bg-slate-50 lg:grid lg:h-screen lg:grid-cols-[minmax(0,1fr)_30rem]">
+      <div className="lg:overflow-y-auto">
+        <Workspace />
+      </div>
+      <aside
+        aria-label="Learning assistant"
+        className="flex h-[80vh] flex-col border-t border-slate-200 bg-white lg:h-screen lg:border-l lg:border-t-0"
+      >
+        <p className="border-b border-slate-200 px-4 py-3 text-sm font-semibold text-slate-900">
+          Learning assistant
+        </p>
+        <CopilotChat
+          className="min-h-0 flex-1"
+          labels={{
+            initial:
+              "Upload a PDF and I'll turn it into a lesson. I'll propose a plan first and wait for your approval.",
+          }}
+        />
+      </aside>
     </main>
   );
 }

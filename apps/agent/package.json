@@ -1,5 +1,5 @@
 {
-  "name": "agent-langgraph-interrupt",
+  "name": "lesson-agent",
   "version": "0.1.7",
   "private": true,
   "description": "LangGraph agent for the CopilotKit interrupts starter",

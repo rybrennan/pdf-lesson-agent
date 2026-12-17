@@ -158,7 +158,17 @@ type ParseResult =
   | { ok: true; value: InterruptPayload }
   | { ok: false; reason: string };
 
-function parseInterruptPayload(value: unknown): ParseResult {
+function parseInterruptPayload(raw: unknown): ParseResult {
+  // CopilotKit delivers the LangGraph interrupt value JSON-stringified
+  // (observed on 1.93.0). Accept both the string and the object form.
+  let value: unknown = raw;
+  if (typeof raw === "string") {
+    try {
+      value = JSON.parse(raw);
+    } catch {
+      return { ok: false, reason: "payload is not valid JSON" };
+    }
+  }
   if (value === null || typeof value !== "object" || Array.isArray(value)) {
     return { ok: false, reason: "payload is not object" };
   }

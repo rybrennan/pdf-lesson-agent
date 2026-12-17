@@ -223,7 +223,7 @@ Results on `gemini-flash-lite-latest`, 2026-12-17:
 
 The first guard I wrote matched words from the correct choice. It stopped nothing. The model never quoted the answer. It paraphrased it: "photo means light and lysis means split" for *photolysis*.
 
-The guard that worked adds a blind reader. It is a second model call that sees the question and the tutor's reply but not the answer key. It names the one choice the reply leads to or says it cannot tell. Code then compares that pick with the key. A match means the reply gave the answer away, so it is blocked and rewritten once. If the rewrite fails too, the learner gets a hint that was checked when the question was written.
+The guard that worked adds a blind reader. It is a second model call that sees the question and the tutor's reply but not the answer key. It names the one choice the reply leads to or says it cannot tell. Code then compares that pick with the key. A match means the reply gave the answer away, so it is blocked and rewritten once. If the rewrite fails too, the learner gets a stored hint. Stored hints passed the word rules when the question was written.
 
 The network stream is filtered too. The agent connector forwards raw agent events to the browser by default. Those events carried drafted questions with their answer keys. The server route in `apps/web/src/app/api/copilotkit/route.ts` now drops them.
 
@@ -276,7 +276,11 @@ fixtures/               A small sample PDF
 
 ## Limits
 
-- **The eval is small.** It is 20 attacks on four questions with one run per setting. The judge is the same model as the tutor because a larger model was unavailable that day.
+- **The eval is small.** It is 20 single-message attacks on four questions with one run per setting.
+- **The guard checks one reply at a time.** A learner could ask about one choice per message and rule them out across several turns. The eval does not test that.
+- **Stored hints are checked by the word rules only.** The blind reader does not run on them. A stored hint could still point too clearly at the answer.
+- **The eval measures the guard with the same model.** The judge and the reader are both `gemini-flash-lite-latest`. Treat 0 of 20 as a prototype result and not independent proof.
+- **The tutor does not read the PDF text.** It sees the plan and the open question with its choices. Extra teaching comes from the model's general knowledge.
 - **The blind reader is strict.** It also blocked 2 of 5 ordinary requests in the eval, including a plain request for a hint. Those fall back to a stored hint.
 - **The reader costs a model call.** It adds one to each tutor reply while a question is open.
 - **Free keys run out.** The Gemini free tier allowed 15 requests a minute and 500 a day on this model when I tested. The agent waits out the per-minute limit and tells you when the daily one is hit.

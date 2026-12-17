@@ -29,6 +29,14 @@ import {
 } from "@langchain/langgraph";
 import { getModel } from "./model";
 import { loadQuestions, toPublic } from "./questions";
+import { draftLessonPlan } from "./plan";
+import {
+  decideLessonPlan,
+  getDocument,
+  getProposedPlan,
+  insertLessonPlan,
+  type LessonPlanRow,
+} from "@lesson/db";
 import {
   convertActionsToDynamicStructuredTools,
   CopilotKitStateAnnotation,
@@ -50,6 +58,8 @@ import {
 const AgentStateAnnotation = Annotation.Root({
   ...CopilotKitStateAnnotation.spec,
   proverbs: Annotation<string[]>,
+  // The approved lesson plan, mirrored to the UI as the lesson's todo list.
+  lessonPlan: Annotation<LessonPlanRow | undefined>,
   interceptedToolCalls: Annotation<ToolCall[] | undefined>,
   originalAIMessageId: Annotation<string | undefined>,
 });
@@ -244,7 +254,118 @@ const presentQuestion = tool(
   },
 );
 
-const tools = [getWeather, deleteProverb, presentQuestion];
+// Resume payload for plan review. `feedback` is what the learner wants
+// changed when they do not approve.
+const PlanReviewResumeSchema = z.object({
+  approved: z.boolean(),
+  feedback: z.string().optional(),
+});
+
+// Lesson-plan tool with a human-in-the-loop gate.
+//
+// LangGraph re-runs a node from the top when an interrupt resumes, so the
+// expensive, non-deterministic part (drafting with the model) must not
+// happen twice. The draft is saved as a 'proposed' row first; on resume the
+// tool finds that row instead of drafting again, and `interrupt()` returns
+// the learner's decision.
+const proposeLessonPlan = tool(
+  async (args, config: ToolRunnableConfig) => {
+    const toolCallId = config.toolCall?.id;
+    if (typeof toolCallId !== "string" || toolCallId.length === 0) {
+      throw new Error("proposeLessonPlan: missing tool_call_id.");
+    }
+    const reply = (content: string, status: "success" | "error") =>
+      new ToolMessage({
+        status,
+        name: "proposeLessonPlan",
+        tool_call_id: toolCallId,
+        content,
+      });
+
+    const doc = await getDocument(args.documentId).catch(() => null);
+    if (!doc) {
+      return reply(
+        `No document with id ${args.documentId} was found. Ask the learner to upload a PDF.`,
+        "error",
+      );
+    }
+
+    let plan = await getProposedPlan(doc.id);
+    if (!plan) {
+      const draft = await draftLessonPlan({
+        model: getModel(),
+        documentText: doc.content,
+        filename: doc.filename,
+        feedback: args.feedback,
+      });
+      if (!draft.ok) {
+        return reply(
+          `Could not produce a valid lesson plan after ${draft.attempts} attempts. Problems: ${draft.problems.join(" ")}`,
+          "error",
+        );
+      }
+      plan = await insertLessonPlan({
+        documentId: doc.id,
+        title: draft.title,
+        objectives: draft.objectives,
+      });
+    }
+
+    const rawDecision = interrupt({
+      action: "approve_plan",
+      planId: plan.id,
+      filename: doc.filename,
+      title: plan.title,
+      objectives: plan.objectives,
+    });
+
+    const decision = PlanReviewResumeSchema.safeParse(rawDecision);
+    if (!decision.success) {
+      return reply(
+        "Plan review failed because of an unexpected response shape. The plan was NOT approved.",
+        "error",
+      );
+    }
+
+    if (decision.data.approved) {
+      const approved = await decideLessonPlan(plan.id, "approved");
+      return new Command({
+        update: {
+          messages: [
+            reply(
+              `The learner approved the lesson plan "${plan.title}" with ${plan.objectives.length} objectives. Tell them the lesson is ready and offer to start the first question.`,
+              "success",
+            ),
+          ],
+          lessonPlan: approved ?? { ...plan, status: "approved" as const },
+        },
+      });
+    }
+
+    await decideLessonPlan(plan.id, "rejected");
+    const feedback = decision.data.feedback?.trim();
+    return reply(
+      feedback
+        ? `The learner did not approve the plan and asked for this change: "${feedback}". Call proposeLessonPlan again with the same documentId and pass that text as feedback.`
+        : "The learner did not approve the plan. Ask what they would like changed.",
+      "error",
+    );
+  },
+  {
+    name: "proposeLessonPlan",
+    description:
+      "Draft a lesson plan (learning objectives with difficulty) from an uploaded PDF and ask the learner to approve it. Call this as soon as the learner has uploaded a document.",
+    schema: z.object({
+      documentId: z.string().describe("Id of the uploaded document"),
+      feedback: z
+        .string()
+        .optional()
+        .describe("Changes the learner asked for after reviewing an earlier plan"),
+    }),
+  },
+);
+
+const tools = [getWeather, deleteProverb, presentQuestion, proposeLessonPlan];
 
 async function chat_node(state: AgentState, config: RunnableConfig) {
   const model = getModel();
@@ -268,7 +389,7 @@ async function chat_node(state: AgentState, config: RunnableConfig) {
   const tutorRules = currentQuestion
     ? `
 
-You are also a tutor. When the learner asks to be quizzed, call presentQuestion. Do not write the question or its choices in chat yourself; the widget shows them.
+You are also a tutor. When the learner says they uploaded a document and gives its id, call proposeLessonPlan with that id right away. ${state.lessonPlan ? `The approved lesson plan is "${state.lessonPlan.title}" with objectives: ${state.lessonPlan.objectives.map((o) => o.title).join("; ")}.` : "No lesson plan is approved yet."} When the learner asks to be quizzed, call presentQuestion. Do not write the question or its choices in chat yourself; the widget shows them.
 The current question is: "${currentQuestion.stem}"
 Choices: ${currentQuestion.choices.map((c) => `(${c.id}) ${c.text}`).join(" ")}
 The learner answers in the widget, not in chat. If they ask for a hint or want to learn more, teach the underlying concept in one or two sentences and then steer them back to the widget.

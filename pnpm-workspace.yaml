@@ -1,8 +1,9 @@
 packages:
   - "apps/*"
+  - "packages/*"
 allowBuilds:
-  '@scarf/scarf': set this to true or false
-  esbuild: set this to true or false
-  sharp: set this to true or false
+  '@scarf/scarf': false
+  esbuild: true
+  sharp: true
 minimumReleaseAgeExclude:
   - '@langchain/google@0.2.22'

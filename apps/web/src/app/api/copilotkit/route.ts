@@ -16,9 +16,21 @@ const DEV_AGENT_URL = "http://localhost:8125";
  * By default the agent connector forwards every raw LangGraph event to the
  * browser, both as RAW events and as a `rawEvent` field on the typed ones.
  * Those include nested model calls: drafted questions with their answer keys
- * and tutor replies before the leak guard has checked them. The UI renders
- * from the typed events only, so the raw ones are dropped here on the server.
+ * and tutor replies before the leak guard has checked them. The model
+ * provider library adds custom events that carry the same data. The UI
+ * renders from the typed events only, so the rest are dropped here on the
+ * server.
  */
+function isUiCustomEvent(name: string | undefined): boolean {
+  if (!name) return false;
+  return (
+    name === "on_interrupt" ||
+    name === "PredictState" ||
+    name === "Exit" ||
+    name.startsWith("copilotkit")
+  );
+}
+
 class QuietLangGraphAgent extends LangGraphAgent {
   run(input: Parameters<LangGraphAgent["run"]>[0]) {
     const source = super.run(input);
@@ -33,7 +45,12 @@ class QuietLangGraphAgent extends LangGraphAgent {
     return new ObservableCtor((subscriber) =>
       source.subscribe({
         next: (event) => {
-          if ((event.type as string) === "RAW") return;
+          const type = event.type as string;
+          if (type === "RAW") return;
+          // The model provider library also emits its own custom events with
+          // whole requests and response chunks. Only the custom events the UI
+          // uses are let through.
+          if (type === "CUSTOM" && !isUiCustomEvent((event as { name?: string }).name)) return;
           const { rawEvent: _raw, ...safe } = event as typeof event & { rawEvent?: unknown };
           void _raw;
           subscriber.next(safe);

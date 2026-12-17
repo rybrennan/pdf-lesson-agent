@@ -20,6 +20,10 @@ An AI learning agent that turns a PDF into a short interactive lesson. It plans 
 
 <a href="#the-quiz-widget-and-grading"><img src="docs/screenshots/4-right-answer-explanation.png" alt="The correct answer highlighted green with an explanation and the source quote" width="100%"></a>
 
+**5. The lesson ends with a report.** It is counted from your recorded answers and comes with study tips.
+
+<a href="#what-it-does"><img src="docs/screenshots/5-final-report.png" alt="The final lesson report with questions completed per objective and study tips" width="100%"></a>
+
 ## Contents
 
 - [What it does](#what-it-does)

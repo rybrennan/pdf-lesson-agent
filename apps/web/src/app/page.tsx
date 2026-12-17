@@ -11,7 +11,7 @@ import {
   useRenderTool,
 } from "@copilotkit/react-core/v2";
 import { PROGRESS_EVENT, QuizWidget } from "@/components/QuizWidget";
-import { startNewLesson } from "@/components/Providers";
+import { PLAN_KEY, startNewLesson } from "@/components/Providers";
 import { PlanReview, parsePlanPayload } from "@/components/PlanReview";
 
 type Objective = {
@@ -25,7 +25,13 @@ type Objective = {
 type AgentState = {
   /** Set by the upload panel; the plan tool reads it from state. */
   documentId?: string;
-  lessonPlan?: { id: string; title: string; objectives: Objective[] };
+  lessonPlan?: {
+    id: string;
+    documentId?: string;
+    title: string;
+    objectives: Objective[];
+    status?: string;
+  };
 };
 
 type UploadedDocument = {
@@ -163,6 +169,39 @@ function Workspace() {
   const plan = state?.lessonPlan;
   const planId = plan?.id;
 
+  // Remember the approved plan. If the chat thread is ever lost (the agent
+  // server restarted, say), the lesson can still be resumed from Postgres.
+  const [saved, setSaved] = useState<{ plan: NonNullable<AgentState["lessonPlan"]>; document: UploadedDocument | null } | null>(null);
+  useEffect(() => {
+    if (planId) {
+      window.localStorage.setItem(PLAN_KEY, planId);
+      setSaved(null);
+      return;
+    }
+    const savedId = window.localStorage.getItem(PLAN_KEY);
+    if (!savedId) return;
+    // Give the thread a moment to restore itself before offering a resume.
+    const timer = window.setTimeout(async () => {
+      try {
+        const data = await fetch(`/api/plans?planId=${savedId}`).then((r) => r.json());
+        if (data.ok) setSaved({ plan: data.plan, document: data.document });
+      } catch {
+        // No resume offer; uploading again still works.
+      }
+    }, 2500);
+    return () => window.clearTimeout(timer);
+  }, [planId]);
+
+  async function resume() {
+    if (!saved) return;
+    const next = { documentId: saved.plan.documentId, lessonPlan: saved.plan };
+    if (saved.document) setDoc(saved.document);
+    setState((prev) => ({ ...(prev ?? {}), ...next }));
+    agent.setState({ ...(agent.state ?? {}), ...next });
+    agent.addMessage({ id: crypto.randomUUID(), role: "user", content: "Next question, please." });
+    await copilotkit.runAgent({ agent });
+  }
+
   // The plan doubles as the lesson's todo list. Progress is read from the
   // server (counted from recorded answers), never tracked in the browser.
   const [progress, setProgress] = useState<Record<string, { questions: number; solved: number }>>({});
@@ -230,7 +269,7 @@ function Workspace() {
     <div className="mx-auto max-w-2xl px-6 py-10">
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold text-slate-900">PDF to lesson</h1>
-        {(plan || doc) && (
+        {(plan || doc || saved) && (
           <button
             type="button"
             onClick={startNewLesson}
@@ -318,6 +357,20 @@ function Workspace() {
                 );
               })}
             </ol>
+          </div>
+        ) : saved ? (
+          <div data-testid="resume-offer" className="mt-2 text-sm text-slate-700">
+            <p>
+              You have a lesson in progress: <strong>{saved.plan.title}</strong>
+              {saved.document ? ` (${saved.document.filename})` : ""}.
+            </p>
+            <button
+              type="button"
+              onClick={() => void resume()}
+              className="mt-3 rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white"
+            >
+              Resume lesson
+            </button>
           </div>
         ) : (
           <p className="mt-2 text-sm text-slate-500">

@@ -4,10 +4,13 @@ import { useEffect, useState, type ReactNode } from "react";
 import { CopilotKit } from "@copilotkit/react-core";
 
 const THREAD_KEY = "lesson:threadId";
+/** Id of the approved plan, so a lesson can be resumed from Postgres. */
+export const PLAN_KEY = "lesson:planId";
 
 /** Forget the saved lesson and start a fresh conversation. */
 export function startNewLesson() {
   window.localStorage.removeItem(THREAD_KEY);
+  window.localStorage.removeItem(PLAN_KEY);
   window.location.reload();
 }
 

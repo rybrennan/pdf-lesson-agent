@@ -2,7 +2,7 @@
   "name": "lesson-agent",
   "version": "0.1.7",
   "private": true,
-  "description": "LangGraph agent for the CopilotKit interrupts starter",
+  "description": "LangGraph agent that turns a PDF into an interactive lesson",
   "keywords": [],
   "license": "MIT",
   "author": "CopilotKit",

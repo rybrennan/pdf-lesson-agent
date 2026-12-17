@@ -41,6 +41,7 @@ import {
   decideLessonPlan,
   getDocument,
   getProposedPlan,
+  getApprovedPlan,
   getResults,
   insertLessonPlan,
   type LessonPlanRow,
@@ -192,8 +193,11 @@ const proposeLessonPlan = tool(
 const presentQuestion = tool(
   async () => {
     const state = getCurrentTaskInput<AgentState>();
-    const plan = state?.lessonPlan;
-    if (!plan || plan.status !== "approved") {
+    // Approval is read from Postgres. Agent state is synced with the browser,
+    // so a status field in it is not proof that anyone approved the plan.
+    const planId = state?.lessonPlan?.id;
+    const plan = planId ? await getApprovedPlan(planId) : null;
+    if (!plan) {
       return JSON.stringify({
         kind: "error",
         message:
@@ -274,7 +278,7 @@ function justShown(state: AgentState): string | null {
     return "Pick an answer in the widget. Ask me for a hint if you get stuck.";
   }
   if (content.includes('"kind":"error"')) {
-    return "I couldn't prepare the next question just now. Press Continue or ask me to try again.";
+    return "I couldn't prepare the next question just now. Ask me for the next question to try again.";
   }
   return null; // lesson complete: the policy forces the report next
 }

@@ -12,6 +12,39 @@ import { NextRequest, NextResponse } from "next/server";
 
 const DEV_AGENT_URL = "http://localhost:8125";
 
+/**
+ * By default the agent connector forwards every raw LangGraph event to the
+ * browser, both as RAW events and as a `rawEvent` field on the typed ones.
+ * Those include nested model calls: drafted questions with their answer keys
+ * and tutor replies before the leak guard has checked them. The UI renders
+ * from the typed events only, so the raw ones are dropped here on the server.
+ */
+class QuietLangGraphAgent extends LangGraphAgent {
+  run(input: Parameters<LangGraphAgent["run"]>[0]) {
+    const source = super.run(input);
+    type Out = typeof source;
+    const ObservableCtor = source.constructor as new (
+      subscribe: (subscriber: {
+        next: (value: unknown) => void;
+        error: (err: unknown) => void;
+        complete: () => void;
+      }) => unknown,
+    ) => Out;
+    return new ObservableCtor((subscriber) =>
+      source.subscribe({
+        next: (event) => {
+          if ((event.type as string) === "RAW") return;
+          const { rawEvent: _raw, ...safe } = event as typeof event & { rawEvent?: unknown };
+          void _raw;
+          subscriber.next(safe);
+        },
+        error: (err) => subscriber.error(err),
+        complete: () => subscriber.complete(),
+      }),
+    );
+  }
+}
+
 // Built on the first request, not at module load, so `next build` does not
 // bake a localhost URL into a production bundle.
 let handler: ((req: Request) => Response | Promise<Response>) | null = null;
@@ -28,7 +61,7 @@ function getHandler() {
     agents: {
       // "default" matches the agent name in components/Providers.tsx and
       // the graph id in apps/agent/langgraph.json.
-      default: new LangGraphAgent({
+      default: new QuietLangGraphAgent({
         deploymentUrl: deploymentUrl ?? DEV_AGENT_URL,
         graphId: "default",
         ...(process.env.LANGSMITH_API_KEY

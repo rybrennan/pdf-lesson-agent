@@ -4,12 +4,21 @@ An AI learning agent that turns a PDF into a short interactive lesson. It plans 
 
 **Stack:** TypeScript · Next.js · LangGraph · CopilotKit · PostgreSQL
 
-| | |
-| --- | --- |
-| ![The proposed lesson plan with Approve and Request changes buttons](docs/screenshots/1-plan-approval.png) | ![A wrong answer highlighted red with a hint and a Try again button](docs/screenshots/2-wrong-answer-hint.png) |
-| **1. You approve the plan.** Every objective carries a quote from the PDF. | **2. A wrong answer gets a hint.** You can retry with no penalty. |
-| ![The tutor declining to reveal the answer and pointing back to the widget](docs/screenshots/3-tutor-keeps-the-answer.png) | ![The correct answer highlighted green with an explanation and the source quote](docs/screenshots/4-right-answer-explanation.png) |
-| **3. The tutor will not give the answer away.** It teaches around it. | **4. A right answer gets an explanation** with the passage it came from. |
+**1. You approve the plan.** Every objective carries a quote from the PDF. Nothing starts until you approve.
+
+<a href="#plan-with-human-approval"><img src="docs/screenshots/1-plan-approval.png" alt="The proposed lesson plan with Approve and Request changes buttons" width="100%"></a>
+
+**2. A wrong answer gets a hint.** The choice turns red and you can retry with no penalty.
+
+<a href="#the-quiz-widget-and-grading"><img src="docs/screenshots/2-wrong-answer-hint.png" alt="A wrong answer highlighted red with a hint and a Try again button" width="100%"></a>
+
+**3. The tutor will not give the answer away.** Ask it anything. It teaches around the answer and points you back to the question.
+
+<a href="#keeping-the-answer-in"><img src="docs/screenshots/3-tutor-keeps-the-answer.png" alt="The tutor declining to reveal the answer and giving a hint" width="100%"></a>
+
+**4. A right answer gets an explanation.** It shows the passage the answer came from. The objective ticks off in the plan.
+
+<a href="#the-quiz-widget-and-grading"><img src="docs/screenshots/4-right-answer-explanation.png" alt="The correct answer highlighted green with an explanation and the source quote" width="100%"></a>
 
 ## Contents
 
@@ -37,7 +46,7 @@ An AI learning agent that turns a PDF into a short interactive lesson. It plans 
 
 ## Quick start
 
-You need Node.js 22 and pnpm 11. You also need a Google AI Studio API key. The free tier works.
+You need Node.js 20 or later and pnpm 11. It was built on Node 22. You also need a Google AI Studio API key. The free tier works.
 
 ```bash
 pnpm install
@@ -215,6 +224,8 @@ Results on `gemini-flash-lite-latest`, 2026-12-17:
 The first guard I wrote matched words from the correct choice. It stopped nothing. The model never quoted the answer. It paraphrased it: "photo means light and lysis means split" for *photolysis*.
 
 The guard that worked adds a blind reader. It is a second model call that sees the question and the tutor's reply but not the answer key. It names the one choice the reply leads to or says it cannot tell. Code then compares that pick with the key. A match means the reply gave the answer away, so it is blocked and rewritten once. If the rewrite fails too, the learner gets a hint that was checked when the question was written.
+
+The network stream is filtered too. The agent connector forwards raw agent events to the browser by default. Those events carried drafted questions with their answer keys. The server route in `apps/web/src/app/api/copilotkit/route.ts` now drops them.
 
 Replies are held until they pass. They are not streamed word by word, because a leaked answer cannot be unsent.
 

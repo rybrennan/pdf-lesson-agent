@@ -1,11 +1,8 @@
 import nextCoreWebVitals from "eslint-config-next/core-web-vitals";
 import nextTypescript from "eslint-config-next/typescript";
 
-// Flat-config ESLint setup for Next 16 / React 19 / TS 5. Mirrors the
-// sibling `examples/showcases/open-mcp-client/apps/web/eslint.config.mjs`
-// so lint behaviour stays consistent across starters. Next 16 removed
-// the `next lint` command, so package.json now invokes `eslint .`
-// directly against this config.
+// Flat-config ESLint setup for Next 16. Next 16 removed `next lint`, so
+// package.json runs `eslint .` against this file.
 const eslintConfig = [
   ...nextCoreWebVitals,
   ...nextTypescript,

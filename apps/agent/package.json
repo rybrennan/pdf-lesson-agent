@@ -5,7 +5,7 @@
   "description": "LangGraph agent that turns a PDF into an interactive lesson",
   "keywords": [],
   "license": "MIT",
-  "author": "CopilotKit",
+  "author": "Ryan Brennan",
   "scripts": {
     "dev": "npx @langchain/langgraph-cli dev --port 8125 --no-browser",
     "build": "tsc -p tsconfig.json --noEmit",

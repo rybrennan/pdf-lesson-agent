@@ -320,7 +320,7 @@ export async function getResults(planId: string): Promise<ObjectiveResult[]> {
   }));
 }
 
-/** The most recently approved plan for a document. */
+/** The plan with this id, but only if it has been approved. */
 export async function getApprovedPlan(planId: string): Promise<LessonPlanRow | null> {
   const plan = await getLessonPlan(planId);
   return plan && plan.status === "approved" ? plan : null;

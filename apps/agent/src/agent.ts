@@ -27,7 +27,7 @@ import {
   START,
   StateGraph,
 } from "@langchain/langgraph";
-import { ChatOpenAI } from "@langchain/openai";
+import { getModel } from "./model";
 import {
   convertActionsToDynamicStructuredTools,
   CopilotKitStateAnnotation,
@@ -227,15 +227,8 @@ const deleteProverb = tool(
 
 const tools = [getWeather, deleteProverb];
 
-// gpt-6-luna: reliable tool-calling, low cost. Swap model here if you
-// need different tradeoffs.
-const MODEL = "gpt-6-luna";
-
 async function chat_node(state: AgentState, config: RunnableConfig) {
-  const model = new ChatOpenAI({
-    model: MODEL,
-    modelKwargs: { reasoning_effort: "none" },
-  });
+  const model = getModel();
 
   // Bind tools to the model, including CopilotKit frontend actions.
   //
@@ -244,7 +237,7 @@ async function chat_node(state: AgentState, config: RunnableConfig) {
   // support tool binding fails loudly.
   if (typeof model.bindTools !== "function") {
     throw new Error(
-      `ChatOpenAI instance for model "${MODEL}" does not expose bindTools; cannot bind tools for this model.`,
+      "The configured chat model does not expose bindTools; cannot bind tools for this model.",
     );
   }
   const modelWithTools = model.bindTools([

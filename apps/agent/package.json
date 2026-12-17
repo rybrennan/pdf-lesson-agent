@@ -14,6 +14,7 @@
   "dependencies": {
     "@copilotkit/sdk-js": "1.93.0",
     "@langchain/core": "^1.1.26",
+    "@langchain/google": "^0.2.22",
     "@langchain/langgraph": "1.4.21",
     "@langchain/openai": "^1.2.8",
     "zod": "^3.25.76"

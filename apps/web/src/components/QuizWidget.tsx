@@ -105,28 +105,29 @@ export function QuizWidget({
 
   function choiceClass(id: string) {
     const base =
-      "flex items-center gap-3 rounded-lg border px-3 py-2 text-sm transition-colors";
+      "flex cursor-pointer items-center gap-3 rounded-lg border px-3.5 py-2.5 text-sm transition-colors";
     if (feedback.kind === "correct" && feedback.choiceId === id) {
       return `${base} border-green-500 bg-green-50 text-green-900`;
     }
     if (feedback.kind === "incorrect" && feedback.choiceId === id) {
       return `${base} border-red-500 bg-red-50 text-red-900`;
     }
-    if (selected === id) return `${base} border-indigo-500 bg-indigo-50`;
-    return `${base} border-gray-200 bg-white hover:bg-gray-50`;
+    if (selected === id) return `${base} border-ink bg-black/[0.03] text-ink`;
+    return `${base} border-hairline bg-white text-ink hover:bg-black/[0.03]`;
   }
 
   return (
     <div
       ref={rootRef}
       data-testid="quiz-widget"
-      className="my-2 rounded-xl border border-gray-200 bg-white p-4 shadow-sm"
+      className="my-2 rounded-2xl border border-hairline bg-white p-5"
     >
-      <p className="mb-1 text-xs font-medium uppercase tracking-wide text-gray-500">
+      <p className="mb-2 text-[11px] font-medium uppercase leading-relaxed tracking-[0.08em] text-muted">
+        <span aria-hidden className="text-brand">✦</span>{" "}
         Objective {question.objectiveNumber} of {question.objectiveCount} · {question.objectiveTitle} ·
         Question {question.questionNumber} of {question.questionCount}
       </p>
-      <p className="mb-3 text-sm font-semibold text-gray-900">{question.stem}</p>
+      <p className="mb-4 font-display text-[22px] leading-snug text-ink">{question.stem}</p>
 
       <fieldset className="flex flex-col gap-2" disabled={done}>
         <legend className="sr-only">Choose one answer</legend>
@@ -172,7 +173,7 @@ export function QuizWidget({
               if (all[all.length - 1] === rootRef.current) setAdvanced(false);
             }, 25_000);
           }}
-          className="mt-3 rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-40"
+          className="mt-4 rounded-lg bg-brand px-3.5 py-1.5 text-sm font-medium text-white transition-colors hover:bg-brand-dark disabled:opacity-40"
         >
           {advanced ? "Loading..." : "Continue"}
         </button>
@@ -193,7 +194,7 @@ export function QuizWidget({
           type="button"
           onClick={submit}
           disabled={!selected || submitting}
-          className="mt-3 rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-40"
+          className="mt-4 rounded-lg bg-brand px-3.5 py-1.5 text-sm font-medium text-white transition-colors hover:bg-brand-dark disabled:opacity-40"
         >
           {submitting ? "Checking..." : attempts > 0 ? "Try again" : "Submit answer"}
         </button>

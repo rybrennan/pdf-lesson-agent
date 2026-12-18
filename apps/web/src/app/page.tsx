@@ -88,14 +88,14 @@ export default function LessonPage() {
     parameters: z.object({}),
     render: ({ status, result }) => {
       if (status !== "complete") {
-        return <p className="my-2 text-sm text-gray-500">Preparing a question...</p>;
+        return <p className="my-2 text-sm text-muted">Preparing a question...</p>;
       }
       const parsed = parseQuestionResult(result);
       if (!parsed) {
         return <p className="my-2 text-sm text-red-700">Could not load the question.</p>;
       }
       if (parsed.kind === "complete") {
-        return <p className="my-2 text-sm text-gray-500">All questions answered. Preparing your report...</p>;
+        return <p className="my-2 text-sm text-muted">All questions answered. Preparing your report...</p>;
       }
       if (parsed.kind === "error") {
         return <p className="my-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{parsed.message}</p>;
@@ -110,7 +110,7 @@ export default function LessonPage() {
     parameters: z.object({}),
     render: ({ status, result }) => {
       if (status !== "complete") {
-        return <p className="my-2 text-sm text-gray-500">Adding up your results...</p>;
+        return <p className="my-2 text-sm text-muted">Adding up your results...</p>;
       }
       const summary = parseSummary(result);
       return summary ? <SummaryCard summary={summary} /> : <></>;
@@ -126,22 +126,23 @@ export default function LessonPage() {
       status === "complete" ? (
         <></>
       ) : (
-        <p className="my-2 text-sm text-gray-500">Reading the document and drafting a plan...</p>
+        <p className="my-2 text-sm text-muted">Reading the document and drafting a plan...</p>
       ),
   });
 
   return (
     // Two columns on wide screens, stacked on narrow ones. The chat is part
     // of the page layout, so it can never cover the upload and plan panels.
-    <main className="min-h-screen bg-slate-50 lg:grid lg:h-screen lg:grid-cols-[minmax(0,1fr)_30rem]">
-      <div className="lg:overflow-y-auto">
+    <main className="min-h-screen bg-page lg:grid lg:h-screen lg:grid-cols-[minmax(0,1fr)_30rem]">
+      <div className="dot-grid lg:overflow-y-auto">
         <Workspace />
       </div>
       <aside
         aria-label="Learning assistant"
-        className="flex h-[80vh] flex-col border-t border-slate-200 bg-white lg:h-screen lg:border-l lg:border-t-0"
+        className="flex h-[80vh] flex-col border-t border-hairline bg-white lg:h-screen lg:border-l lg:border-t-0"
       >
-        <p className="border-b border-slate-200 px-4 py-3 text-sm font-semibold text-slate-900">
+        <p className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.08em] text-muted border-b border-hairline px-5 py-3.5">
+          <span aria-hidden className="text-brand">✦</span>
           Learning assistant
         </p>
         <CopilotChat
@@ -266,27 +267,36 @@ function Workspace() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl px-6 py-10">
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold text-slate-900">PDF to lesson</h1>
+    <div className="mx-auto max-w-2xl px-6 py-12">
+      <p className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.08em] text-muted">
+        <span aria-hidden className="text-brand">✦</span>
+        Learning agent
+      </p>
+      <div className="mt-2 flex items-center justify-between gap-4">
+        <h1 className="font-display text-5xl leading-none tracking-tight text-ink">
+          PDF to <span className="text-brand">lesson</span>
+        </h1>
         {(plan || doc || saved) && (
           <button
             type="button"
             onClick={startNewLesson}
-            className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700"
+            className="rounded-lg border border-hairline bg-white px-3.5 py-1.5 text-sm text-ink transition-colors hover:bg-black/[0.03] disabled:opacity-40"
           >
             Start over
           </button>
         )}
       </div>
-      <p className="mt-1 text-sm text-slate-600">
+      <p className="mt-3 text-[15px] text-muted">
         Upload a document. The agent proposes a plan, you approve it, then it
         quizzes you one objective at a time.
       </p>
 
-      <section className="mt-6 rounded-xl border border-slate-200 bg-white p-5">
-        <h2 className="text-sm font-semibold text-slate-900">1. Source document</h2>
-        <label className="mt-3 inline-flex cursor-pointer items-center gap-2 rounded-lg bg-indigo-600 px-3 py-2 text-sm font-medium text-white">
+      <section className="mt-8 rounded-2xl border border-hairline bg-white p-6">
+        <h2 className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.08em] text-muted">
+          <span aria-hidden className="text-brand">✦</span>
+          Step 1 · Source document
+        </h2>
+        <label className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-dark">
           {busy ? "Uploading..." : doc ? "Upload a different PDF" : "Upload PDF"}
           <input
             ref={inputRef}
@@ -302,8 +312,8 @@ function Workspace() {
           />
         </label>
         {doc && (
-          <p data-testid="doc-summary" className="mt-3 text-sm text-slate-700">
-            <strong>{doc.filename}</strong> · {doc.pageCount} pages ·{" "}
+          <p data-testid="doc-summary" className="mt-3 text-sm text-muted">
+            <strong className="font-medium text-ink">{doc.filename}</strong> · {doc.pageCount} pages ·{" "}
             {doc.charCount.toLocaleString()} characters of text
           </p>
         )}
@@ -314,12 +324,15 @@ function Workspace() {
         )}
       </section>
 
-      <section className="mt-4 rounded-xl border border-slate-200 bg-white p-5">
-        <h2 className="text-sm font-semibold text-slate-900">2. Lesson plan</h2>
+      <section className="mt-4 rounded-2xl border border-hairline bg-white p-6">
+        <h2 className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.08em] text-muted">
+          <span aria-hidden className="text-brand">✦</span>
+          Step 2 · Lesson plan
+        </h2>
         {plan ? (
           <div data-testid="approved-plan">
-            <p className="mt-2 text-sm font-medium text-slate-900">{plan.title}</p>
-            <ol className="mt-3 flex flex-col gap-2">
+            <p className="mt-3 font-display text-2xl leading-tight text-ink">{plan.title}</p>
+            <ol className="mt-4 flex flex-col gap-3">
               {plan.objectives.map((o, i) => {
                 const p = progress[o.id];
                 const done = !!p && p.questions > 0 && p.solved === p.questions;
@@ -335,23 +348,23 @@ function Workspace() {
                       aria-hidden
                       className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-xs ${
                         done
-                          ? "border-green-600 bg-green-600 text-white"
-                          : "border-slate-300 text-slate-500"
+                          ? "border-brand bg-brand text-white"
+                          : "border-hairline text-muted"
                       }`}
                     >
                       {done ? "✓" : i + 1}
                     </span>
                     <span>
-                      <span className={`font-medium ${done ? "text-slate-500 line-through" : "text-slate-900"}`}>
+                      <span className={`font-medium ${done ? "text-muted line-through" : "text-ink"}`}>
                         {o.title}
                       </span>
-                      <span className="ml-2 text-xs text-slate-500">{o.difficulty}</span>
+                      <span className="ml-2 rounded-full bg-black/[0.05] px-2 py-0.5 text-[11px] text-muted">{o.difficulty}</span>
                       {started && (
-                        <span className="ml-2 text-xs text-slate-500">
+                        <span className={`ml-2 text-xs ${done ? "text-brand-dark" : "text-muted"}`}>
                           {done ? "done" : `${p.solved} of ${p.questions} answered`}
                         </span>
                       )}
-                      <span className="block text-slate-600">{o.summary}</span>
+                      <span className="mt-0.5 block text-muted">{o.summary}</span>
                     </span>
                   </li>
                 );
@@ -359,7 +372,7 @@ function Workspace() {
             </ol>
           </div>
         ) : saved ? (
-          <div data-testid="resume-offer" className="mt-2 text-sm text-slate-700">
+          <div data-testid="resume-offer" className="mt-3 text-sm text-muted">
             <p>
               You have a lesson in progress: <strong>{saved.plan.title}</strong>
               {saved.document ? ` (${saved.document.filename})` : ""}.
@@ -367,13 +380,13 @@ function Workspace() {
             <button
               type="button"
               onClick={() => void resume()}
-              className="mt-3 rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white"
+              className="mt-3 rounded-lg bg-brand px-3.5 py-1.5 text-sm font-medium text-white transition-colors hover:bg-brand-dark disabled:opacity-40"
             >
               Resume lesson
             </button>
           </div>
         ) : (
-          <p className="mt-2 text-sm text-slate-500">
+          <p className="mt-3 text-sm text-muted">
             No approved plan yet. The proposed plan appears in the chat for
             your review.
           </p>
@@ -438,20 +451,23 @@ const parseSummary = (r: unknown) => parseJson(SummarySchema, r);
 function SummaryCard({ summary }: { summary: Summary }) {
   const { totals } = summary;
   return (
-    <div data-testid="summary-card" className="my-2 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-      <p className="text-xs font-medium uppercase tracking-wide text-indigo-600">Lesson report</p>
-      <p className="mt-1 text-sm font-semibold text-gray-900">{summary.title}</p>
-      <p className="mt-2 text-sm text-gray-700">
+    <div data-testid="summary-card" className="my-2 rounded-2xl border border-hairline bg-white p-5">
+      <p className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.08em] text-muted">
+        <span aria-hidden className="text-brand">✦</span>
+        Lesson report
+      </p>
+      <p className="mt-2 font-display text-2xl leading-tight text-ink">{summary.title}</p>
+      <p className="mt-2 text-sm font-medium text-ink">
         {totals.solved} of {totals.questions} questions completed
       </p>
-      <p className="mt-1 text-xs text-gray-500">
+      <p className="mt-1 text-xs text-muted">
         Retries are not counted against you. They only show where a second look may help.
       </p>
-      <ul className="mt-3 flex flex-col gap-1">
+      <ul className="mt-4 flex flex-col divide-y divide-hairline border-t border-hairline">
         {summary.byObjective.map((o) => (
-          <li key={o.objective} className="flex items-center justify-between gap-3 text-sm">
-            <span className="text-gray-800">{o.objective}</span>
-            <span className="shrink-0 text-xs text-gray-500">
+          <li key={o.objective} className="flex items-center justify-between gap-3 py-2 text-sm">
+            <span className="text-ink">{o.objective}</span>
+            <span className="shrink-0 text-xs text-muted">
               {o.solved}/{o.questions} done
               {o.wrongAttempts > 0 ? ` · ${o.wrongAttempts} ${o.wrongAttempts === 1 ? "retry" : "retries"}` : ""}
             </span>

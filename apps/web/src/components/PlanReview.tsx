@@ -36,7 +36,7 @@ export function parsePlanPayload(raw: unknown): PlanPayload | null {
 }
 
 const BADGE: Record<PlanPayload["objectives"][number]["difficulty"], string> = {
-  beginner: "bg-emerald-100 text-emerald-800",
+  beginner: "bg-brand-soft text-brand-dark",
   intermediate: "bg-amber-100 text-amber-800",
   advanced: "bg-rose-100 text-rose-800",
 };
@@ -64,25 +64,25 @@ export function PlanReview({
   return (
     <div
       data-testid="plan-review"
-      className="my-2 rounded-xl border border-indigo-200 bg-white p-4 shadow-sm"
+      className="my-2 rounded-2xl border border-hairline bg-white p-5"
     >
-      <p className="text-xs font-medium uppercase tracking-wide text-indigo-600">
-        Proposed lesson plan · {plan.filename}
+      <p className="text-[11px] font-medium uppercase leading-relaxed tracking-[0.08em] text-muted">
+        <span aria-hidden className="text-brand">✦</span> Proposed lesson plan · {plan.filename}
       </p>
-      <p className="mb-3 mt-1 text-sm font-semibold text-gray-900">{plan.title}</p>
+      <p className="mb-4 mt-2 font-display text-2xl leading-tight text-ink">{plan.title}</p>
       <ol className="mb-3 flex flex-col gap-2">
         {plan.objectives.map((o, i) => (
-          <li key={o.id} className="rounded-lg border border-gray-200 p-2 text-sm">
+          <li key={o.id} className="rounded-xl border border-hairline p-3 text-sm">
             <div className="flex items-start justify-between gap-2">
-              <span className="font-medium text-gray-900">
+              <span className="font-medium text-ink">
                 {i + 1}. {o.title}
               </span>
               <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${BADGE[o.difficulty]}`}>
                 {o.difficulty}
               </span>
             </div>
-            <p className="mt-1 text-gray-600">{o.summary}</p>
-            <p className="mt-1 border-l-2 border-gray-200 pl-2 text-xs italic text-gray-500">
+            <p className="mt-1 text-muted">{o.summary}</p>
+            <p className="mt-1 border-l-2 border-brand/40 pl-2 text-xs italic text-muted">
               From the PDF: “{o.sourceQuote}”
             </p>
           </li>
@@ -96,14 +96,14 @@ export function PlanReview({
             onChange={(e) => setFeedback(e.target.value)}
             placeholder="What should change?"
             rows={2}
-            className="rounded-lg border border-gray-300 p-2 text-sm"
+            className="rounded-lg border border-hairline p-2.5 text-sm outline-none focus:border-brand"
           />
           <div className="flex gap-2">
             <button
               type="button"
               disabled={sent || !feedback.trim()}
               onClick={() => decide({ approved: false, feedback: feedback.trim() })}
-              className="rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-40"
+              className="rounded-lg bg-brand px-3.5 py-1.5 text-sm font-medium text-white transition-colors hover:bg-brand-dark disabled:opacity-40"
             >
               Send changes
             </button>
@@ -111,7 +111,7 @@ export function PlanReview({
               type="button"
               disabled={sent}
               onClick={() => setAsking(false)}
-              className="rounded-lg px-3 py-1.5 text-sm text-gray-600"
+              className="rounded-lg px-3 py-1.5 text-sm text-muted hover:text-ink"
             >
               Back
             </button>
@@ -123,7 +123,7 @@ export function PlanReview({
             type="button"
             disabled={sent}
             onClick={() => decide({ approved: true })}
-            className="rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-40"
+            className="rounded-lg bg-brand px-3.5 py-1.5 text-sm font-medium text-white transition-colors hover:bg-brand-dark disabled:opacity-40"
           >
             Approve plan
           </button>
@@ -131,7 +131,7 @@ export function PlanReview({
             type="button"
             disabled={sent}
             onClick={() => setAsking(true)}
-            className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-700 disabled:opacity-40"
+            className="rounded-lg border border-hairline bg-white px-3.5 py-1.5 text-sm text-ink transition-colors hover:bg-black/[0.03] disabled:opacity-40"
           >
             Request changes
           </button>

@@ -1,24 +1,48 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  --color-brand: #0d9488;
+  --color-brand-dark: #00796b;
+  --color-brand-soft: #e6f4f2;
+  --color-ink: #0a0a0a;
+  --color-muted: rgb(0 0 0 / 0.6);
+  --color-hairline: rgb(0 0 0 / 0.09);
+  --color-page: #f9f9f9;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* Inline, so the font variables set on <html> by next/font resolve where used. */
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-display-serif), ui-serif, Georgia, serif;
 }
 
 body,
 html {
   height: 100%;
+}
+
+body {
+  background: var(--color-page);
+  color: var(--color-ink);
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Faint dot grid behind the workspace. */
+.dot-grid {
+  background-image: radial-gradient(rgb(0 0 0 / 0.07) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+input[type="radio"] {
+  accent-color: var(--color-brand);
+}
+
+/* Chat panel colours, so the assistant matches the rest of the page. */
+:root {
+  --copilot-kit-primary-color: var(--color-brand);
+  --copilot-kit-contrast-color: #ffffff;
+  --copilot-kit-background-color: #ffffff;
+  --copilot-kit-secondary-contrast-color: var(--color-ink);
+  --copilot-kit-separator-color: rgb(0 0 0 / 0.09);
+  --copilot-kit-muted-color: rgb(0 0 0 / 0.5);
 }

@@ -49,7 +49,9 @@ export default function LessonPage() {
   // Tool renderers are registered once and would keep that first copy, so
   // they reach the live agent through a ref instead.
   const live = useRef({ agent, copilotkit });
-  live.current = { agent, copilotkit };
+  useEffect(() => {
+    live.current = { agent, copilotkit };
+  });
 
   function say(content: string) {
     const { agent, copilotkit } = live.current;
@@ -176,7 +178,6 @@ function Workspace() {
   useEffect(() => {
     if (planId) {
       window.localStorage.setItem(PLAN_KEY, planId);
-      setSaved(null);
       return;
     }
     const savedId = window.localStorage.getItem(PLAN_KEY);
@@ -207,10 +208,7 @@ function Workspace() {
   // server (counted from recorded answers), never tracked in the browser.
   const [progress, setProgress] = useState<Record<string, { questions: number; solved: number }>>({});
   useEffect(() => {
-    if (!planId) {
-      setProgress({});
-      return;
-    }
+    if (!planId) return;
     let cancelled = false;
     async function refresh() {
       try {

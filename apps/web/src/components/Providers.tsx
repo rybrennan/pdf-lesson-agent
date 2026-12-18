@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 import { CopilotKit } from "@copilotkit/react-core";
 
 const THREAD_KEY = "lesson:threadId";
@@ -14,22 +14,28 @@ export function startNewLesson() {
   window.location.reload();
 }
 
+/** The saved thread id. One is created on the first visit. */
+function readThreadId(): string {
+  let id = window.localStorage.getItem(THREAD_KEY);
+  if (!id) {
+    id = crypto.randomUUID();
+    window.localStorage.setItem(THREAD_KEY, id);
+  }
+  return id;
+}
+
+// The id never changes while the page is open, so there is nothing to watch.
+function subscribeToNothing() {
+  return () => {};
+}
+
 /**
  * Wraps the app in CopilotKit with a thread id that survives a page
  * reload, so coming back to the tab resumes the same lesson: the chat, the
  * approved plan and the current question. Answers are in Postgres already.
  */
 export function Providers({ children }: { children: ReactNode }) {
-  const [threadId, setThreadId] = useState<string | null>(null);
-
-  useEffect(() => {
-    let id = window.localStorage.getItem(THREAD_KEY);
-    if (!id) {
-      id = crypto.randomUUID();
-      window.localStorage.setItem(THREAD_KEY, id);
-    }
-    setThreadId(id);
-  }, []);
+  const threadId = useSyncExternalStore(subscribeToNothing, readThreadId, () => null);
 
   // The id lives in the browser, so there is nothing to render on the server.
   if (!threadId) return null;

@@ -41,6 +41,10 @@ export function QuizWidget({
 }) {
   const [advanced, setAdvanced] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [attempts, setAttempts] = useState(0);
+  const [submitting, setSubmitting] = useState(false);
+  const [feedback, setFeedback] = useState<Feedback>({ kind: "none" });
 
   // A widget restored after a page reload starts blank. If the server says
   // this question is already solved, show it as done instead of asking again.
@@ -63,10 +67,6 @@ export function QuizWidget({
       cancelled = true;
     };
   }, [question.id]);
-  const [selected, setSelected] = useState<string | null>(null);
-  const [attempts, setAttempts] = useState(0);
-  const [submitting, setSubmitting] = useState(false);
-  const [feedback, setFeedback] = useState<Feedback>({ kind: "none" });
 
   const done = feedback.kind === "correct";
 

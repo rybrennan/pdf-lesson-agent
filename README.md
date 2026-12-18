@@ -15,6 +15,7 @@ The model drafts the lesson content. Plain code controls the flow and does the g
 - [Quick start](#quick-start)
 - [Try the whole lesson](#try-the-whole-lesson)
 - [The idea behind the design](#the-idea-behind-the-design)
+- [The pieces](#the-pieces)
 - [How it works](#how-it-works)
 - [Keeping the answer in](#keeping-the-answer-in)
 - [Tests and evaluation](#tests-and-evaluation)

@@ -5,11 +5,18 @@ import type { LessonPlanRow } from "@lesson/db";
 export const NEXT_QUESTION_MESSAGE = "Next question, please.";
 
 /**
+ * What the same button sends after the last question. It takes the same
+ * path: presentQuestion reports the lesson complete and the report follows.
+ */
+export const SHOW_RESULTS_MESSAGE = "Show my results.";
+
+/**
  * What the next model turn is allowed to do. The lesson's fixed steps are
  * decided here in code, so the model cannot skip one or repeat one.
  *
  *   plan just approved            -> must call presentQuestion
  *   learner pressed Continue      -> must call presentQuestion
+ *   learner pressed See my results -> must call presentQuestion
  *   last question just completed  -> must call summarizeLesson
  *   a question was just shown     -> text only (no second question)
  *   results were just fetched     -> text only (write the report)
@@ -42,7 +49,8 @@ export function turnPolicy(state: {
     }
     if (tool.name === "summarizeLesson") return { kind: "text" };
   }
-  if (type === "human" && approved && content.trim() === NEXT_QUESTION_MESSAGE) {
+  const pressed = content.trim();
+  if (type === "human" && approved && (pressed === NEXT_QUESTION_MESSAGE || pressed === SHOW_RESULTS_MESSAGE)) {
     return { kind: "force", tool: "presentQuestion" };
   }
   return { kind: "free" };

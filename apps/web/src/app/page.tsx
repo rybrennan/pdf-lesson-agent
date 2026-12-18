@@ -135,7 +135,14 @@ export default function LessonPage() {
       if (parsed.kind === "error") {
         return <p className="my-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{parsed.message}</p>;
       }
-      return <QuizWidget question={parsed.question} onNext={() => say("Next question, please.")} />;
+      const q = parsed.question;
+      const isLast = q.objectiveNumber === q.objectiveCount && q.questionNumber === q.questionCount;
+      return (
+        <QuizWidget
+          question={q}
+          onNext={() => say(isLast ? "Show my results." : "Next question, please.")}
+        />
+      );
     },
   });
 
@@ -206,7 +213,13 @@ function Workspace() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const plan = state?.lessonPlan;
+  // Shared state can blink empty for a moment while a run starts. Keep
+  // showing the last plan through that, so the todo list does not vanish
+  // and come back on every question. A new upload clears it on purpose.
+  const livePlan = state?.lessonPlan;
+  const [lastPlan, setLastPlan] = useState<AgentState["lessonPlan"]>(undefined);
+  if (livePlan && livePlan !== lastPlan) setLastPlan(livePlan);
+  const plan = livePlan ?? lastPlan;
   const planId = plan?.id;
 
   // Remember the approved plan. If the chat thread is ever lost (the agent
@@ -284,6 +297,7 @@ function Workspace() {
       // Hand off to the agent. The document id travels in shared state, not
       // in the chat text, so the model never has to copy an id correctly and
       // the document itself never passes through the conversation.
+      setLastPlan(undefined);
       setState((prev) => ({ ...(prev ?? {}), documentId: uploaded.id, lessonPlan: undefined }));
       agent.setState({ ...(agent.state ?? {}), documentId: uploaded.id, lessonPlan: undefined });
       agent.addMessage({

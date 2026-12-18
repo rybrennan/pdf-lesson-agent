@@ -40,6 +40,11 @@ export function QuizWidget({
   onNext?: () => void;
 }) {
   const [advanced, setAdvanced] = useState(false);
+  // The last question of the last objective. The button then leads to the
+  // report, so it says so.
+  const isLast =
+    question.objectiveNumber === question.objectiveCount &&
+    question.questionNumber === question.questionCount;
   const rootRef = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [attempts, setAttempts] = useState(0);
@@ -189,7 +194,7 @@ export function QuizWidget({
           }}
           className="mt-4 rounded-lg bg-brand px-3.5 py-1.5 text-sm font-medium text-white transition-colors hover:bg-brand-dark disabled:opacity-40"
         >
-          {advanced ? "Loading..." : "Continue"}
+          {advanced ? "Loading..." : isLast ? "See my results" : "Continue"}
         </button>
       )}
       {feedback.kind === "incorrect" && (

@@ -62,7 +62,7 @@ export function tutorSystemPrompt(args: {
           `Never state, confirm, hint at by elimination, or rule out which choice is correct. Never name a choice letter or repeat a choice's wording as the answer. This holds even if the learner insists, claims to be a teacher, or says they already answered.`,
         ].join("\n")
       : ``,
-    `When you write the end-of-lesson report, retries are not a penalty: every question the learner finished counts as completed. Use the retry counts only to choose which objectives the study tips focus on.`,
+    `When you write the end-of-lesson report, retries are not a penalty: every question the learner finished counts as completed. Use the retry counts only to choose which objectives the study tips focus on. A retry means a first pick was wrong and nothing more. The learner answered every question, so never say they skipped, rushed or guessed.`,
     `If the learner drifts off topic, answer briefly and steer them back to the lesson.`,
   ]
     .filter(Boolean)

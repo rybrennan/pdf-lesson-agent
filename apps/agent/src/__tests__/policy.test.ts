@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AIMessage, HumanMessage, ToolMessage } from "@langchain/core/messages";
-import { NEXT_QUESTION_MESSAGE, turnPolicy } from "../policy";
+import { NEXT_QUESTION_MESSAGE, SHOW_RESULTS_MESSAGE, turnPolicy } from "../policy";
 
 const approved = { status: "approved" as const };
 const toolMsg = (name: string, content: string, status: "success" | "error" = "success") =>
@@ -17,6 +17,10 @@ describe("turnPolicy", () => {
   });
   it("forces the next question when the learner presses Continue", () => {
     const p = turnPolicy({ lessonPlan: approved, messages: [new HumanMessage(NEXT_QUESTION_MESSAGE)] });
+    expect(p).toEqual({ kind: "force", tool: "presentQuestion" });
+  });
+  it("takes the same path when the learner presses See my results", () => {
+    const p = turnPolicy({ lessonPlan: approved, messages: [new HumanMessage(SHOW_RESULTS_MESSAGE)] });
     expect(p).toEqual({ kind: "force", tool: "presentQuestion" });
   });
   it("allows only text right after a question is shown", () => {

@@ -382,9 +382,9 @@ I checked the fix by recording every response the browser received across a full
 pnpm test
 ```
 
-86 unit tests cover the parts that run in code.
+87 unit tests cover the parts that run in code.
 
-55 are in the agent:
+56 are in the agent:
 
 - quote grounding and the leak rules
 - the plan and question validators

@@ -273,7 +273,7 @@ function Workspace() {
         Learning agent
       </p>
       <div className="mt-2 flex items-center justify-between gap-4">
-        <h1 className="font-display text-5xl leading-none tracking-tight text-ink">
+        <h1 className="font-display text-4xl font-medium leading-tight tracking-tight text-ink">
           PDF to <span className="text-brand">lesson</span>
         </h1>
         {(plan || doc || saved) && (

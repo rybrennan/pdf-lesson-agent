@@ -1,14 +1,13 @@
 import type { Metadata } from "next";
-import { Instrument_Serif, Inter } from "next/font/google";
+import { Fraunces, Inter } from "next/font/google";
 
 import { Providers } from "@/components/Providers";
 import "./globals.css";
 import "@copilotkit/react-ui/styles.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
-const displaySerif = Instrument_Serif({
+const displaySerif = Fraunces({
   subsets: ["latin"],
-  weight: "400",
   variable: "--font-display-serif",
 });
 

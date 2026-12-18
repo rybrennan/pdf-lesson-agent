@@ -98,6 +98,8 @@ pnpm dev
 
 Open http://localhost:3000. If port 3000 is taken then Next.js prints the port it chose.
 
+Using a coding agent? Point it at this README. Quick start is written to be followed step by step.
+
 ### Which PDF to use
 
 - **For a quick check:** upload `fixtures/photosynthesis.pdf`. It is a two-page sample and it is small on purpose. A full lesson on it finishes in a few minutes and fits inside a free API key.

@@ -4,6 +4,10 @@ An AI learning agent that turns a PDF into a short interactive lesson. It plans 
 
 **Stack:** TypeScript · Next.js · LangGraph · CopilotKit · PostgreSQL
 
+> AI proposes. Evidence grounds. Code validates. Humans decide.
+
+The model drafts the lesson content. Plain code controls the flow and does the grading. It checks every quote against the PDF and keeps the answer key on the server. You approve the plan before the lesson starts.
+
 ## Contents
 
 - [The lesson in seven steps](#the-lesson-in-seven-steps)
@@ -111,8 +115,6 @@ Follow the seven steps pictured at the top with `fixtures/photosynthesis.pdf`. T
 
 ## The idea behind the design
 
-> AI proposes. Evidence grounds. Code validates. Humans decide.
-
 The model is good at drafting. It is not reliable at following a fixed flow or keeping a secret. So the model does the drafting and code does everything that has to be right.
 
 | Job | Who does it |
@@ -124,6 +126,35 @@ The model is good at drafting. It is not reliable at following a fixed flow or k
 | Grade answers and count attempts | Code on the server |
 | Stop a tutor reply that gives the answer away | Code plus a second model call that cannot see the answer key |
 | Approve or reject the plan | You |
+
+### The pieces
+
+```mermaid
+flowchart LR
+    subgraph B["Browser"]
+        UI["Page, chat and<br/>quiz widget"]
+    end
+    subgraph N["Next.js server"]
+        UP["/api/documents<br/>extracts the PDF text"]
+        RT["/api/copilotkit<br/>drops raw agent events"]
+        GR["/api/grade<br/>checks the answer key"]
+    end
+    subgraph A["LangGraph agent"]
+        AG["Plan, questions, tutor<br/>and the leak guard"]
+    end
+    DB[("Postgres")]
+    LLM["Gemini"]
+    UI --> UP
+    UI --> RT
+    UI --> GR
+    RT --> AG
+    AG --> LLM
+    UP --> DB
+    GR --> DB
+    AG --> DB
+```
+
+Grading sits outside the agent on purpose. An answer goes from the widget straight to `/api/grade`. The model never sees it and never grades it.
 
 ## How it works
 
@@ -205,9 +236,10 @@ Answering does not pause the graph. That keeps the chat free while a question is
 
 **Retries carry no penalty.**
 
-- A wrong answer never lowers anything. You retry until you get it right.
-- The report counts questions completed.
-- The report lists retries per objective. They show where a second look may help and they shape the study tips.
+- A question is complete once you answer it correctly. It does not matter how many tries that took.
+- The report's headline number is questions completed. Retries never lower it.
+- Retries are still counted per objective. The report lists them to show where a second look may help.
+- The study tips are written from those retry counts.
 
 **What the browser can see:**
 
@@ -233,10 +265,12 @@ Early versions let the model decide when to show a question. It skipped the firs
 
 ### Design decisions
 
-- **Grading is plain code.** A multiple-choice answer is either the stored key or it is not. A model adds cost and a chance of error to a lookup.
-- **Answers do not pause the graph.** A paused graph cannot chat. The learner has to be able to ask for help while a question is open.
-- **The leak check is a separate model call.** Word matching could not see a paraphrase. A reader with no answer key can.
-- **Questions are written one objective at a time.** The first question appears sooner and a failed draft only costs one objective.
+| Decision | Reason |
+| --- | --- |
+| Grading is plain code | A multiple-choice answer is a lookup. A model would add cost and a chance of error |
+| Answers do not pause the graph | A paused graph cannot chat. The learner must be able to ask for help mid-question |
+| The leak check is a separate model call | Word matching cannot see a paraphrase. A reader with no answer key can |
+| Questions are written one objective at a time | The first question appears sooner and a failed draft costs one objective |
 
 ### Persistence
 
@@ -252,6 +286,10 @@ A page reload brings the lesson back from the chat thread. If the thread is gone
 | `attempts` | Every answer with its attempt number |
 
 ## Keeping the answer in
+
+An answer can leak two ways. The tutor can say it. Or the plumbing can send it to the browser unseen. Each needs its own protection.
+
+### 1. What the tutor says
 
 The tutor has to help without giving the answer away. I measured that instead of assuming it.
 
@@ -269,11 +307,27 @@ The first guard I wrote matched words from the correct choice. It stopped nothin
 
 The guard that worked adds a blind reader. It is a second model call that sees the question and the tutor's reply but not the answer key. It names the one choice the reply leads to or says it cannot tell. Code then compares that pick with the key. A match means the reply gave the answer away, so it is blocked and rewritten once. If the rewrite fails too, the learner gets a stored hint. Stored hints passed the word rules when the question was written.
 
-The network stream is filtered too. The agent connector forwards raw agent events to the browser by default. The model library adds events of its own. Both kinds carried drafted questions with their answer keys. The server route in `apps/web/src/app/api/copilotkit/route.ts` drops them. I checked that by recording every response the browser received across a full lesson.
+The reader does not prove a reply is safe. It only tests whether the answer can be worked out from that one reply.
 
 Replies are held until they pass. They are not streamed word by word, because a leaked answer cannot be unsent.
 
 0 of 20 means no leak was detected on this test set. It is a measurement and not a guarantee. The raw replies and verdicts for both runs are in `apps/agent/evals/results/`.
+
+### 2. What the plumbing sends
+
+The answer key lives in Postgres and the browser never asks for it. But the screen is not the only path to the browser.
+
+The agent connector forwards raw agent events to the browser by default. The model library adds events of its own. Both kinds carried drafted questions with their answer keys. Nothing showed on screen but it was all readable in the Network tab.
+
+The server route in `apps/web/src/app/api/copilotkit/route.ts` now drops those events. Only the events the UI renders from get through.
+
+I checked the fix by recording every response the browser received across a full ten-question lesson. That run went from the first upload to the final report. It included tutor help and a resumed lesson. The recording held none of these:
+
+- answer keys
+- hints the learner had not earned
+- explanations ahead of a correct answer
+- the leak checker's picks
+- internal prompts
 
 ## Tests and evaluation
 

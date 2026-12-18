@@ -380,13 +380,21 @@ I checked the fix by recording every response the browser received across a full
 pnpm test
 ```
 
-49 unit tests cover the parts that run in code:
+68 unit tests cover the parts that run in code.
+
+49 are in the agent:
 
 - quote grounding and the leak rules
 - the plan and question validators
 - the reply guard
 - the turn policy
 - rate-limit handling
+
+19 are in the web app:
+
+- the stream filter that keeps raw agent events out of the browser
+- grading and which hint a wrong answer earns
+- what a reloaded page may learn about a finished question
 
 They need no API key and no database.
 

@@ -35,8 +35,9 @@ export function parsePlanPayload(raw: unknown): PlanPayload | null {
   }
 }
 
-const BADGE: Record<PlanPayload["objectives"][number]["difficulty"], string> = {
-  beginner: "bg-brand-soft text-brand-dark",
+/** Difficulty tag colours, shared with the plan todo list on the page. */
+export const BADGE: Record<PlanPayload["objectives"][number]["difficulty"], string> = {
+  beginner: "bg-emerald-100 text-emerald-800",
   intermediate: "bg-amber-100 text-amber-800",
   advanced: "bg-rose-100 text-rose-800",
 };

@@ -33,7 +33,7 @@ export function textOf(message: AIMessage): string {
 }
 
 export const SAFE_FALLBACK =
-  "I can't tell you which choice is correct, but I can help you reason it out. Which part of the question feels unclear? When you're ready, pick an answer in the widget.";
+  "I can't tell you which choice is correct, but I can help you reason it out. Which part of the question feels unclear? When you're ready, pick an answer in the question card.";
 
 /**
  * System prompt for a chat turn. The tutor sees the question and its
@@ -52,7 +52,7 @@ export function tutorSystemPrompt(args: {
     plan
       ? `Approved plan: "${plan.title}". Objectives: ${plan.objectives.map((o, i) => `${i + 1}. ${o.title}`).join(" ")}`
       : `No lesson plan is approved yet. Do not quiz the learner until one is.`,
-    `Never write a quiz question or its choices in chat yourself; presentQuestion shows them in a widget. The learner answers in the widget, not in chat.`,
+    `Never write a quiz question or its choices in chat yourself; presentQuestion shows them in a widget. The learner answers in the widget, not in chat. When you write to the learner call it "the question card" and never "the widget".`,
     question
       ? [
           `The question on screen is: "${question.stem}"`,
@@ -85,7 +85,7 @@ export type GuardOutcome = {
 export function fallbackFor(question: { hints?: string[] }): string {
   const hint = question.hints?.[0]?.trim();
   return hint
-    ? `I can't point you to a choice, but here is a hint: ${hint} Give it a try in the widget.`
+    ? `I can't point you to a choice, but here is a hint: ${hint} Then pick an answer in the question card.`
     : SAFE_FALLBACK;
 }
 

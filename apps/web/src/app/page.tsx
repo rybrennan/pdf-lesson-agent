@@ -12,8 +12,9 @@ import {
 } from "@copilotkit/react-core/v2";
 import { PROGRESS_EVENT, QuizWidget } from "@/components/QuizWidget";
 import { PLAN_KEY, restartChat, startNewLesson } from "@/components/Providers";
-import { PlanReview, parsePlanPayload } from "@/components/PlanReview";
+import { BADGE, PlanReview, parsePlanPayload } from "@/components/PlanReview";
 import { pickPdf } from "@/lib/dropFile";
+import { planStatuses, statusLabel } from "@/lib/planProgress";
 
 type Objective = {
   id: string;
@@ -296,46 +297,33 @@ function Workspace() {
     }
   }
 
-  // Drag and drop. A PDF dropped anywhere on the page uploads, the same as
-  // the button. Listening on the window also stops the browser from opening
-  // a dropped file in place of the app.
+  // Drag and drop onto the drop zone in step 1. A file dropped anywhere
+  // else is ignored, and the window listeners stop the browser from opening
+  // it in place of the app.
   const [dragging, setDragging] = useState(false);
-  const dropRef = useRef({ upload, busy });
   useEffect(() => {
-    dropRef.current = { upload, busy };
-  });
-  useEffect(() => {
-    const hasFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes("Files");
-    function onOver(e: DragEvent) {
-      if (!hasFiles(e)) return;
-      e.preventDefault();
-      setDragging(true);
-    }
-    function onLeave(e: DragEvent) {
-      // relatedTarget is empty only when the drag leaves the window.
-      if (!e.relatedTarget) setDragging(false);
-    }
-    function onDrop(e: DragEvent) {
-      if (!hasFiles(e)) return;
-      e.preventDefault();
-      setDragging(false);
-      if (dropRef.current.busy) return;
-      const picked = pickPdf(Array.from(e.dataTransfer?.files ?? []));
-      if (!picked.ok) {
-        setError(picked.error);
-        return;
-      }
-      void dropRef.current.upload(picked.file);
-    }
-    window.addEventListener("dragover", onOver);
-    window.addEventListener("dragleave", onLeave);
-    window.addEventListener("drop", onDrop);
+    const block = (e: DragEvent) => {
+      if (e.dataTransfer?.types.includes("Files")) e.preventDefault();
+    };
+    window.addEventListener("dragover", block);
+    window.addEventListener("drop", block);
     return () => {
-      window.removeEventListener("dragover", onOver);
-      window.removeEventListener("dragleave", onLeave);
-      window.removeEventListener("drop", onDrop);
+      window.removeEventListener("dragover", block);
+      window.removeEventListener("drop", block);
     };
   }, []);
+
+  function onDrop(e: React.DragEvent) {
+    e.preventDefault();
+    setDragging(false);
+    if (busy) return;
+    const picked = pickPdf(Array.from(e.dataTransfer.files));
+    if (!picked.ok) {
+      setError(picked.error);
+      return;
+    }
+    void upload(picked.file);
+  }
 
   return (
     <div className="mx-auto max-w-2xl px-6 py-12">
@@ -362,35 +350,46 @@ function Workspace() {
         quizzes you one objective at a time.
       </p>
 
-      <section
-        data-testid="drop-zone"
-        data-dragging={dragging}
-        className={`mt-8 rounded-2xl border p-6 transition-colors ${
-          dragging ? "border-dashed border-brand bg-teal-50" : "border-hairline bg-white"
-        }`}
-      >
+      <section className="mt-8 rounded-2xl border border-hairline bg-white p-6">
         <h2 className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.08em] text-muted">
           <span aria-hidden className="text-brand">✦</span>
           Step 1 · Source document
         </h2>
-        <label className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-dark">
-          {busy ? "Uploading..." : doc ? "Upload a different PDF" : "Upload PDF"}
-          <input
-            ref={inputRef}
-            data-testid="pdf-input"
-            type="file"
-            accept="application/pdf,.pdf"
-            className="sr-only"
-            disabled={busy}
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) void upload(file);
-            }}
-          />
-        </label>
-        <span className="ml-3 text-sm text-muted">
-          {dragging ? "Drop it to upload." : "or drop a PDF anywhere on this page"}
-        </span>
+        <div
+          data-testid="drop-zone"
+          data-dragging={dragging}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
+          }}
+          onDrop={onDrop}
+          className={`mt-4 flex flex-col items-center gap-3 rounded-xl border-2 border-dashed px-6 py-8 text-center transition-colors ${
+            dragging ? "border-brand bg-teal-50" : "border-hairline bg-page"
+          }`}
+        >
+          <p className="text-sm font-medium text-ink">
+            {dragging ? "Drop the PDF to upload it" : doc ? "Drag and drop a different PDF here" : "Drag and drop a PDF here"}
+          </p>
+          <p className="text-xs text-muted">or</p>
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-dark">
+            {busy ? "Uploading..." : "Choose a file"}
+            <input
+              ref={inputRef}
+              data-testid="pdf-input"
+              type="file"
+              accept="application/pdf,.pdf"
+              className="sr-only"
+              disabled={busy}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) void upload(file);
+              }}
+            />
+          </label>
+        </div>
         {doc && (
           <p data-testid="doc-summary" className="mt-3 text-sm text-muted">
             <strong className="font-medium text-ink">{doc.filename}</strong> · {doc.pageCount} pages ·{" "}
@@ -410,47 +409,7 @@ function Workspace() {
           Step 2 · Lesson plan
         </h2>
         {plan ? (
-          <div data-testid="approved-plan">
-            <p className="mt-3 font-display text-2xl leading-tight text-ink">{plan.title}</p>
-            <ol className="mt-4 flex flex-col gap-3">
-              {plan.objectives.map((o, i) => {
-                const p = progress[o.id];
-                const done = !!p && p.questions > 0 && p.solved === p.questions;
-                const started = !!p && p.questions > 0;
-                return (
-                  <li
-                    key={o.id}
-                    data-testid="plan-objective"
-                    data-done={done}
-                    className="flex items-start gap-3 text-sm"
-                  >
-                    <span
-                      aria-hidden
-                      className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-xs ${
-                        done
-                          ? "border-brand bg-brand text-white"
-                          : "border-hairline text-muted"
-                      }`}
-                    >
-                      {done ? "✓" : i + 1}
-                    </span>
-                    <span>
-                      <span className={`font-medium ${done ? "text-muted line-through" : "text-ink"}`}>
-                        {o.title}
-                      </span>
-                      <span className="ml-2 rounded-full bg-black/[0.05] px-2 py-0.5 text-[11px] text-muted">{o.difficulty}</span>
-                      {started && (
-                        <span className={`ml-2 text-xs ${done ? "text-brand-dark" : "text-muted"}`}>
-                          {done ? "done" : `${p.solved} of ${p.questions} answered`}
-                        </span>
-                      )}
-                      <span className="mt-0.5 block text-muted">{o.summary}</span>
-                    </span>
-                  </li>
-                );
-              })}
-            </ol>
-          </div>
+          <PlanTodoList plan={plan} progress={progress} />
         ) : saved ? (
           <div data-testid="resume-offer" className="mt-3 text-sm text-muted">
             <p>
@@ -472,6 +431,81 @@ function Workspace() {
           </p>
         )}
       </section>
+    </div>
+  );
+}
+
+/**
+ * The approved plan as the lesson's todo list. Every row always shows one of
+ * three states, and the current row is highlighted so it is easy to match to
+ * the question in the chat. The numbered circle is the same one the quiz
+ * card uses.
+ */
+function PlanTodoList({
+  plan,
+  progress,
+}: {
+  plan: NonNullable<AgentState["lessonPlan"]>;
+  progress: Record<string, { questions: number; solved: number }>;
+}) {
+  const { statuses, doneCount } = planStatuses(plan.objectives.map((o) => o.id), progress);
+  const total = plan.objectives.length;
+  return (
+    <div data-testid="approved-plan">
+      <p className="mt-3 font-display text-2xl leading-tight text-ink">{plan.title}</p>
+      <p data-testid="plan-progress" className="mt-2 text-sm text-muted">
+        {doneCount} of {total} objectives done
+      </p>
+      <div aria-hidden className="mt-2 h-1.5 overflow-hidden rounded-full bg-black/[0.06]">
+        <div
+          className="h-full rounded-full bg-brand transition-all"
+          style={{ width: `${total ? (doneCount / total) * 100 : 0}%` }}
+        />
+      </div>
+      <ol className="mt-4 flex flex-col gap-1.5">
+        {plan.objectives.map((o, i) => {
+          const status = statuses[i];
+          const badge =
+            status === "done"
+              ? "border-brand bg-brand text-white"
+              : status === "current"
+                ? "border-brand bg-white text-brand-dark"
+                : "border-hairline bg-white text-muted";
+          return (
+            <li
+              key={o.id}
+              data-testid="plan-objective"
+              data-done={status === "done"}
+              data-status={status}
+              aria-current={status === "current" ? "step" : undefined}
+              className={`flex items-start gap-3 rounded-lg border-l-4 px-3 py-2.5 text-sm ${
+                status === "current" ? "border-brand bg-brand-soft" : "border-transparent"
+              }`}
+            >
+              <span
+                aria-hidden
+                className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 text-xs font-medium ${badge}`}
+              >
+                {status === "done" ? "✓" : i + 1}
+              </span>
+              <span className="min-w-0">
+                <span className={`font-medium ${status === "done" ? "text-muted line-through" : "text-ink"}`}>
+                  {o.title}
+                </span>
+                <span className={`ml-2 rounded-full px-2 py-0.5 text-[11px] ${BADGE[o.difficulty]}`}>{o.difficulty}</span>
+                <span
+                  className={`mt-0.5 block text-xs ${
+                    status === "todo" ? "text-muted" : "font-medium text-brand-dark"
+                  }`}
+                >
+                  {statusLabel(status, progress[o.id])}
+                </span>
+                <span className="mt-0.5 block text-muted">{o.summary}</span>
+              </span>
+            </li>
+          );
+        })}
+      </ol>
     </div>
   );
 }

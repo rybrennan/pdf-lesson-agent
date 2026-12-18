@@ -14,10 +14,21 @@ export function normalize(text: string): string {
     .toLowerCase();
 }
 
-/** True when the quote appears in the document, ignoring whitespace and case. */
+/** Only the letters and digits of a text, as words separated by single spaces. */
+function wordsOnly(text: string): string {
+  return normalize(text).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+}
+
+/**
+ * True when the quote's words appear in the document in the same order with
+ * nothing added, dropped or changed. Punctuation is not compared. A PDF's
+ * text can carry marks a model will not copy, such as the `**bold**` marks
+ * left by a markdown export, a long dash or a stray quote mark. Those used
+ * to fail an otherwise exact quote.
+ */
 export function isGrounded(quote: string, documentText: string): boolean {
-  const q = normalize(quote);
-  return q.length > 0 && normalize(documentText).includes(q);
+  const q = wordsOnly(quote);
+  return q.length > 0 && ` ${wordsOnly(documentText)} `.includes(` ${q} `);
 }
 
 const STOPWORDS = new Set(

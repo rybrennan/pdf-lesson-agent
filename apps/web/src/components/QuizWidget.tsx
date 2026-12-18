@@ -122,11 +122,22 @@ export function QuizWidget({
       data-testid="quiz-widget"
       className="my-2 rounded-2xl border border-hairline bg-white p-5"
     >
-      <p className="mb-2 text-[11px] font-medium uppercase leading-relaxed tracking-[0.08em] text-muted">
-        <span aria-hidden className="text-brand">✦</span>{" "}
-        Objective {question.objectiveNumber} of {question.objectiveCount} · {question.objectiveTitle} ·
-        Question {question.questionNumber} of {question.questionCount}
-      </p>
+      {/* The same numbered circle and title as the current row of the plan. */}
+      <div data-testid="quiz-objective" className="mb-3 flex items-start gap-3">
+        <span
+          aria-hidden
+          className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-brand bg-white text-xs font-medium text-brand-dark"
+        >
+          {question.objectiveNumber}
+        </span>
+        <div className="min-w-0">
+          <p className="text-sm font-medium text-ink">{question.objectiveTitle}</p>
+          <p className="text-xs text-muted">
+            Objective {question.objectiveNumber} of {question.objectiveCount} · Question{" "}
+            {question.questionNumber} of {question.questionCount}
+          </p>
+        </div>
+      </div>
       <p className="mb-4 font-display text-[22px] leading-snug text-ink">{question.stem}</p>
 
       <fieldset className="flex flex-col gap-2" disabled={done}>

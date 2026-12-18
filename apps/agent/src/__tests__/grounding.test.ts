@@ -15,6 +15,25 @@ describe("isGrounded", () => {
   it("joins a word hyphenated across a line break", () => {
     expect(isGrounded("reflects green light", DOC)).toBe(true);
   });
+  it("ignores markdown bold marks left in the PDF text", () => {
+    const doc = "Final wages (Labor Code § 201) are due **immediately** at termination.";
+    expect(isGrounded("Final wages (Labor Code § 201) are due immediately at termination.", doc)).toBe(true);
+  });
+  it("treats a long dash and a plain dash as the same", () => {
+    expect(isGrounded("blood - a fluid tissue", "Blood — a fluid tissue — moves heat.")).toBe(true);
+  });
+  it("ignores a quote mark the model left out", () => {
+    expect(isGrounded("no paid leave statements", 'There were no "paid leave" statements.')).toBe(true);
+  });
+  it("rejects a quote that starts or ends inside a word", () => {
+    expect(isGrounded("lace in the stroma", DOC)).toBe(false);
+  });
+  it("keeps decimal numbers apart from whole ones", () => {
+    expect(isGrounded("about 15 percent", "about 1.5 percent")).toBe(false);
+  });
+  it("still rejects changed words in a document with bold marks", () => {
+    expect(isGrounded("are due promptly at termination", "are due **immediately** at termination")).toBe(false);
+  });
   it("rejects a paraphrase", () => {
     expect(isGrounded("happens inside the stroma", DOC)).toBe(false);
   });

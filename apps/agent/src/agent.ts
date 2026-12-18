@@ -275,7 +275,7 @@ function justShown(state: AgentState): string | null {
   }
   const content = typeof last.content === "string" ? last.content : "";
   if (content.includes('"kind":"question"')) {
-    return "Pick an answer in the widget. Ask me for a hint if you get stuck.";
+    return "Pick an answer in the question card above. Ask me for a hint if you get stuck.";
   }
   if (content.includes('"kind":"error"')) {
     return "I couldn't prepare the next question just now. Ask me for the next question to try again.";

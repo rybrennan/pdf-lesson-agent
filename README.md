@@ -127,37 +127,51 @@ The model is good at drafting. It is not reliable at following a fixed flow or k
 
 ## How it works
 
-Each box says who acts: you, the model or plain code.
+Four short diagrams follow. Each box names who acts: you or the model or plain code. Rounded boxes are you.
+
+**Stage 1: Plan**
 
 ```mermaid
 flowchart LR
-    subgraph P["1 · Plan"]
-        direction TB
-        U["You upload a PDF"] --> X["Code extracts the text<br/>and saves it to Postgres"]
-        X --> D["Model drafts a plan"]
-        D --> V1{"Code checks:<br/>is every quote in the PDF?"}
-        V1 -- "no: redraft" --> D
-        V1 -- "yes" --> H["Graph pauses.<br/>You review the plan"]
-        H -- "you request changes" --> D
-    end
-    subgraph Q["2 · Quiz"]
-        direction TB
-        G["Model drafts questions<br/>for the next objective"] --> V2{"Code checks:<br/>grounded and well formed?"}
-        V2 -- "no: redraft" --> G
-        V2 -- "yes" --> W["Widget shows one question"]
-        W --> A["Code grades your answer"]
-        A -- "wrong: red, hint, retry" --> W
-        A -- "right: green, explanation" --> N{"More questions?"}
-        N -- "yes" --> G
-        W -. "you ask for help" .-> T["Tutor replies.<br/>Code blocks any reply<br/>that gives the answer away"]
-        T -.-> W
-    end
-    subgraph F["3 · Finish"]
-        direction TB
-        R["Code counts your results"] --> S["Model writes the report<br/>and study tips"]
-    end
-    H -- "you approve" --> G
-    N -- "no" --> R
+    U(["You upload<br/>a PDF"]) --> D["Model drafts<br/>a plan"]
+    D --> V["Code checks every<br/>quote is in the PDF"]
+    V -- "missing: redraft" --> D
+    V -- "all found" --> H(["You approve or<br/>request changes"])
+    H -- "changes" --> D
+```
+
+**Stage 2: Quiz.** This repeats for each objective until no questions are left.
+
+```mermaid
+flowchart LR
+    G["Model drafts<br/>questions"] --> V["Code checks them<br/>against the PDF"]
+    V -- "fails: redraft" --> G
+    V -- "passes" --> W(["You answer<br/>in the widget"])
+    W --> A["Code grades<br/>your answer"]
+    A -- "wrong: red, hint, retry" --> W
+```
+
+A right answer turns green and shows the explanation. Then the next question loads.
+
+**Help during a question**
+
+```mermaid
+flowchart LR
+    Q(["You ask the<br/>tutor for help"]) --> M["Model drafts<br/>a reply"]
+    M --> C["Code and a blind reader<br/>check it for the answer"]
+    C -- "leaks: rewrite once" --> M
+    C -- "clean" --> S(["You see<br/>the reply"])
+```
+
+If the rewrite leaks too, a stored hint is shown instead.
+
+**Stage 3: Finish**
+
+```mermaid
+flowchart LR
+    L(["Last question<br/>answered"]) --> R["Code counts<br/>your results"]
+    R --> S["Model writes the<br/>report and tips"]
+    S --> E(["You read<br/>the report"])
 ```
 
 ### Plan with human approval

@@ -120,7 +120,10 @@ export function QuizWidget({
     <div
       ref={rootRef}
       data-testid="quiz-widget"
-      className="my-2 rounded-2xl border border-hairline bg-white p-5"
+      // `relative` keeps the visually hidden legend inside this card. Without
+      // it that label sat outside the chat's scroll area and made the whole
+      // page taller than the screen.
+      className="relative my-2 rounded-2xl border border-hairline bg-white p-5"
     >
       {/* The same numbered circle and title as the current row of the plan. */}
       <div data-testid="quiz-objective" className="mb-3 flex items-start gap-3">

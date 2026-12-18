@@ -168,7 +168,11 @@ export default function LessonPage() {
   return (
     // Two columns on wide screens, stacked on narrow ones. The chat is part
     // of the page layout, so it can never cover the upload and plan panels.
-    <main className="min-h-screen bg-page lg:grid lg:h-screen lg:grid-cols-[minmax(0,1fr)_30rem]">
+    // On wide screens the one grid row is capped at the screen height, so
+    // each column scrolls inside itself and the page as a whole never does.
+    // Without that cap the chat scrolling to a new message dragged the whole
+    // page up with it.
+    <main className="min-h-screen bg-page lg:grid lg:h-screen lg:grid-cols-[minmax(0,1fr)_30rem] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden">
       <div className="dot-grid lg:overflow-y-auto">
         <Workspace />
       </div>
@@ -374,7 +378,7 @@ function Workspace() {
             {dragging ? "Drop the PDF to upload it" : doc ? "Drag and drop a different PDF here" : "Drag and drop a PDF here"}
           </p>
           <p className="text-xs text-muted">or</p>
-          <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-dark">
+          <label className="relative inline-flex cursor-pointer items-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-dark">
             {busy ? "Uploading..." : "Choose a file"}
             <input
               ref={inputRef}

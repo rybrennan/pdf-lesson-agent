@@ -81,7 +81,13 @@ One command in one terminal starts both the agent and the web app:
 pnpm dev
 ```
 
-Open http://localhost:3000 and upload `fixtures/photosynthesis.pdf` or any PDF with selectable text. If port 3000 is taken then Next.js prints the port it chose.
+Open http://localhost:3000. If port 3000 is taken then Next.js prints the port it chose.
+
+### Which PDF to use
+
+- **For a quick check:** upload `fixtures/photosynthesis.pdf`. It is a two-page sample and it is small on purpose. A full lesson on it finishes in a few minutes and fits inside a free API key.
+- **For a real test:** use real course material. I ran full lessons on a seven-page chapter from OpenStax Anatomy and Physiology: [18.1 An Overview of Blood](https://openstax.org/books/anatomy-and-physiology-2e/pages/18-1-an-overview-of-blood). Save that page as a PDF from your browser's print dialog.
+- **Anything else:** any PDF with selectable text works. A longer document means more model calls, so a free key may hit its daily limit.
 
 To use OpenAI instead of Gemini follow the comment in `apps/agent/.env.example`.
 
@@ -288,7 +294,7 @@ fixtures/               A small sample PDF
 - **The blind reader is strict.** It also blocked 2 of 5 ordinary requests in the eval, including a plain request for a hint. Those fall back to a stored hint.
 - **The reader costs a model call.** It adds one to each tutor reply while a question is open.
 - **Free keys run out.** The Gemini free tier allowed 15 requests a minute and 500 a day on this model when I tested. The agent waits out the per-minute limit and tells you when the daily one is hit.
-- **Two PDFs tested.** One is the two-page sample and the other is a seven-page textbook chapter. Scanned PDFs are rejected because they have no text. Documents are cut off at 120,000 characters.
+- **Two PDFs tested.** One is the two-page sample and the other is the seven-page OpenStax chapter named above. Scanned PDFs are rejected because they have no text. Documents are cut off at 120,000 characters.
 - **Chat history is held by the agent server.** In development that is the LangGraph dev server. Restoring an old thread after a server restart was not reliable in my tests, which is why Resume lesson reads from Postgres.
 - **One learner.** There is no sign-in.
 

@@ -22,7 +22,7 @@ The model drafts the lesson content. Plain code controls the flow and does the g
 
 ## The lesson in seven steps
 
-**1. Upload a PDF.** The lesson starts here. The server pulls out the text and the agent starts on a plan.
+**1. Upload a PDF.** The lesson starts here. Pick the file or drop it on the page. The server pulls out the text and the agent starts on a plan.
 
 <a href="#quick-start"><img src="docs/screenshots/1-upload.png" alt="The start screen with an Upload PDF button and the empty chat" width="100%"></a>
 
@@ -382,7 +382,7 @@ I checked the fix by recording every response the browser received across a full
 pnpm test
 ```
 
-68 unit tests cover the parts that run in code.
+74 unit tests cover the parts that run in code.
 
 49 are in the agent:
 
@@ -392,11 +392,12 @@ pnpm test
 - the turn policy
 - rate-limit handling
 
-19 are in the web app:
+25 are in the web app:
 
 - the stream filter that keeps raw agent events out of the browser
 - grading and which hint a wrong answer earns
 - what a reloaded page may learn about a finished question
+- which dropped files count as one PDF
 
 They need no API key and no database.
 

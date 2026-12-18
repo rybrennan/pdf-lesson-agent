@@ -13,6 +13,7 @@ import {
 import { PROGRESS_EVENT, QuizWidget } from "@/components/QuizWidget";
 import { PLAN_KEY, restartChat, startNewLesson } from "@/components/Providers";
 import { PlanReview, parsePlanPayload } from "@/components/PlanReview";
+import { pickPdf } from "@/lib/dropFile";
 
 type Objective = {
   id: string;
@@ -295,6 +296,47 @@ function Workspace() {
     }
   }
 
+  // Drag and drop. A PDF dropped anywhere on the page uploads, the same as
+  // the button. Listening on the window also stops the browser from opening
+  // a dropped file in place of the app.
+  const [dragging, setDragging] = useState(false);
+  const dropRef = useRef({ upload, busy });
+  useEffect(() => {
+    dropRef.current = { upload, busy };
+  });
+  useEffect(() => {
+    const hasFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes("Files");
+    function onOver(e: DragEvent) {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      setDragging(true);
+    }
+    function onLeave(e: DragEvent) {
+      // relatedTarget is empty only when the drag leaves the window.
+      if (!e.relatedTarget) setDragging(false);
+    }
+    function onDrop(e: DragEvent) {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      setDragging(false);
+      if (dropRef.current.busy) return;
+      const picked = pickPdf(Array.from(e.dataTransfer?.files ?? []));
+      if (!picked.ok) {
+        setError(picked.error);
+        return;
+      }
+      void dropRef.current.upload(picked.file);
+    }
+    window.addEventListener("dragover", onOver);
+    window.addEventListener("dragleave", onLeave);
+    window.addEventListener("drop", onDrop);
+    return () => {
+      window.removeEventListener("dragover", onOver);
+      window.removeEventListener("dragleave", onLeave);
+      window.removeEventListener("drop", onDrop);
+    };
+  }, []);
+
   return (
     <div className="mx-auto max-w-2xl px-6 py-12">
       <p className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.08em] text-muted">
@@ -320,7 +362,13 @@ function Workspace() {
         quizzes you one objective at a time.
       </p>
 
-      <section className="mt-8 rounded-2xl border border-hairline bg-white p-6">
+      <section
+        data-testid="drop-zone"
+        data-dragging={dragging}
+        className={`mt-8 rounded-2xl border p-6 transition-colors ${
+          dragging ? "border-dashed border-brand bg-teal-50" : "border-hairline bg-white"
+        }`}
+      >
         <h2 className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.08em] text-muted">
           <span aria-hidden className="text-brand">✦</span>
           Step 1 · Source document
@@ -340,6 +388,9 @@ function Workspace() {
             }}
           />
         </label>
+        <span className="ml-3 text-sm text-muted">
+          {dragging ? "Drop it to upload." : "or drop a PDF anywhere on this page"}
+        </span>
         {doc && (
           <p data-testid="doc-summary" className="mt-3 text-sm text-muted">
             <strong className="font-medium text-ink">{doc.filename}</strong> · {doc.pageCount} pages ·{" "}

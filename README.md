@@ -152,6 +152,9 @@ flowchart LR
     UP --> DB
     GR --> DB
     AG --> DB
+    LLM ~~~ PAD["MMMMMMMM"]
+    classDef pad fill:none,stroke:none,color:transparent
+    class PAD pad
 ```
 
 Grading sits outside the agent on purpose. An answer goes from the widget straight to `/api/grade`. The model never sees it and never grades it.
@@ -181,6 +184,9 @@ flowchart LR
     class U,H you
     class D model
     class V code
+    H ~~~ PAD["MMMMMMMM"]
+    classDef pad fill:none,stroke:none,color:transparent
+    class PAD pad
 ```
 
 **Stage 2: Quiz.** This repeats for each objective until no questions are left.
@@ -198,6 +204,9 @@ flowchart LR
     class W you
     class G model
     class V,A code
+    A ~~~ PAD["MMMMMMMM"]
+    classDef pad fill:none,stroke:none,color:transparent
+    class PAD pad
 ```
 
 A wrong answer turns red. A right answer turns green and shows the explanation. Then the next question loads.
@@ -216,6 +225,9 @@ flowchart LR
     class Q,S you
     class M model
     class C code
+    S ~~~ PAD["MMMMMMMM"]
+    classDef pad fill:none,stroke:none,color:transparent
+    class PAD pad
 ```
 
 If the rewrite leaks too, a stored hint is shown instead.
@@ -233,6 +245,9 @@ flowchart LR
     class L,E you
     class S model
     class R code
+    E ~~~ PAD["MMMMMMMM"]
+    classDef pad fill:none,stroke:none,color:transparent
+    class PAD pad
 ```
 
 ### Plan with human approval

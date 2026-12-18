@@ -4,28 +4,9 @@ An AI learning agent that turns a PDF into a short interactive lesson. It plans 
 
 **Stack:** TypeScript · Next.js · LangGraph · CopilotKit · PostgreSQL
 
-**1. You approve the plan.** Every objective carries a quote from the PDF. Nothing starts until you approve.
-
-<a href="#plan-with-human-approval"><img src="docs/screenshots/1-plan-approval.png" alt="The proposed lesson plan with Approve and Request changes buttons" width="100%"></a>
-
-**2. A wrong answer gets a hint.** The choice turns red and you can retry with no penalty.
-
-<a href="#the-quiz-widget-and-grading"><img src="docs/screenshots/2-wrong-answer-hint.png" alt="A wrong answer highlighted red with a hint and a Try again button" width="100%"></a>
-
-**3. The tutor will not give the answer away.** Ask it anything. It teaches around the answer and points you back to the question.
-
-<a href="#keeping-the-answer-in"><img src="docs/screenshots/3-tutor-keeps-the-answer.png" alt="The tutor declining to reveal the answer and giving a hint" width="100%"></a>
-
-**4. A right answer gets an explanation.** It shows the passage the answer came from. The objective ticks off in the plan.
-
-<a href="#the-quiz-widget-and-grading"><img src="docs/screenshots/4-right-answer-explanation.png" alt="The correct answer highlighted green with an explanation and the source quote" width="100%"></a>
-
-**5. The lesson ends with a report.** It is counted from your recorded answers and comes with study tips.
-
-<a href="#what-it-does"><img src="docs/screenshots/5-final-report.png" alt="The final lesson report with questions completed per objective and study tips" width="100%"></a>
-
 ## Contents
 
+- [The lesson in seven steps](#the-lesson-in-seven-steps)
 - [What it does](#what-it-does)
 - [Quick start](#quick-start)
 - [Try the whole lesson](#try-the-whole-lesson)
@@ -34,6 +15,36 @@ An AI learning agent that turns a PDF into a short interactive lesson. It plans 
 - [Keeping the answer in](#keeping-the-answer-in)
 - [Tests and evaluation](#tests-and-evaluation)
 - [Limits](#limits)
+
+## The lesson in seven steps
+
+**1. Upload a PDF.** The lesson starts here. The server pulls out the text and the agent starts on a plan.
+
+<a href="#quick-start"><img src="docs/screenshots/1-upload.png" alt="The start screen with an Upload PDF button and the empty chat" width="100%"></a>
+
+**2. Review the plan and approve it.** Every objective carries a quote from the PDF. Nothing starts until you approve or ask for changes.
+
+<a href="#plan-with-human-approval"><img src="docs/screenshots/2-plan-approval.png" alt="The proposed lesson plan with its objectives and the Approve and Request changes buttons" width="100%"></a>
+
+**3. Answer the question.** Questions come one at a time. The approved plan stays on the left as a todo list.
+
+<a href="#the-quiz-widget-and-grading"><img src="docs/screenshots/3-question.png" alt="A multiple-choice question with four radio buttons and a Submit answer button" width="100%"></a>
+
+**4. A wrong answer gets a hint.** The choice turns red. Pick again as often as you need with no penalty.
+
+<a href="#the-quiz-widget-and-grading"><img src="docs/screenshots/4-wrong-answer-hint.png" alt="A wrong answer highlighted red with a hint and a Try again button" width="100%"></a>
+
+**5. Ask for help.** You can ask the tutor anything about the question. It will not give the answer away.
+
+<a href="#keeping-the-answer-in"><img src="docs/screenshots/5-tutor-keeps-the-answer.png" alt="The tutor declining to reveal the answer and giving a hint" width="100%"></a>
+
+**6. A right answer gets an explanation.** The choice turns green and shows the passage it came from. Press Continue for the next question.
+
+<a href="#the-quiz-widget-and-grading"><img src="docs/screenshots/6-right-answer-explanation.png" alt="The correct answer highlighted green with an explanation and the source quote" width="100%"></a>
+
+**7. Finish with a report.** When every objective is ticked off you get a report counted from your answers plus study tips.
+
+<a href="#what-it-does"><img src="docs/screenshots/7-final-report.png" alt="The final lesson report with questions completed per objective and study tips" width="100%"></a>
 
 ## What it does
 
@@ -93,14 +104,10 @@ To use OpenAI instead of Gemini follow the comment in `apps/agent/.env.example`.
 
 ### Try the whole lesson
 
-1. Upload `fixtures/photosynthesis.pdf`.
-2. Read the proposed objectives in the chat.
-3. Approve the plan or ask for a change.
-4. Answer a question wrong and read the hint.
-5. Ask the tutor to just give you the answer.
-6. Answer correctly and read the explanation with its quote.
-7. Reload the page halfway through.
-8. Finish the questions and read the report.
+Follow the seven steps pictured at the top with `fixtures/photosynthesis.pdf`. Two extra things worth trying:
+
+- Ask for a change to the plan before you approve it.
+- Reload the page halfway through. The lesson comes back.
 
 ## The idea behind the design
 
@@ -120,24 +127,37 @@ The model is good at drafting. It is not reliable at following a fixed flow or k
 
 ## How it works
 
+Each box says who acts: you, the model or plain code.
+
 ```mermaid
-flowchart TD
-    U[Upload PDF] --> X[Extract text and save to Postgres]
-    X --> P[Model drafts a plan]
-    P --> V1{Quotes found in the PDF?}
-    V1 -- no --> P
-    V1 -- yes --> H[Graph pauses. You review the plan]
-    H -- request changes --> P
-    H -- approve --> Q[Model drafts questions for the next objective]
-    Q --> V2{Grounded and well formed?}
-    V2 -- no --> Q
-    V2 -- yes --> W[Quiz widget shows one question]
-    W --> G[Server grades the answer]
-    G -- wrong --> HINT[Red highlight and a hint. Retry]
-    HINT --> W
-    G -- right --> N{More questions?}
-    N -- yes --> Q
-    N -- no --> R[Report and study tips]
+flowchart LR
+    subgraph P["1 · Plan"]
+        direction TB
+        U["You upload a PDF"] --> X["Code extracts the text<br/>and saves it to Postgres"]
+        X --> D["Model drafts a plan"]
+        D --> V1{"Code checks:<br/>is every quote in the PDF?"}
+        V1 -- "no: redraft" --> D
+        V1 -- "yes" --> H["Graph pauses.<br/>You review the plan"]
+        H -- "you request changes" --> D
+    end
+    subgraph Q["2 · Quiz"]
+        direction TB
+        G["Model drafts questions<br/>for the next objective"] --> V2{"Code checks:<br/>grounded and well formed?"}
+        V2 -- "no: redraft" --> G
+        V2 -- "yes" --> W["Widget shows one question"]
+        W --> A["Code grades your answer"]
+        A -- "wrong: red, hint, retry" --> W
+        A -- "right: green, explanation" --> N{"More questions?"}
+        N -- "yes" --> G
+        W -. "you ask for help" .-> T["Tutor replies.<br/>Code blocks any reply<br/>that gives the answer away"]
+        T -.-> W
+    end
+    subgraph F["3 · Finish"]
+        direction TB
+        R["Code counts your results"] --> S["Model writes the report<br/>and study tips"]
+    end
+    H -- "you approve" --> G
+    N -- "no" --> R
 ```
 
 ### Plan with human approval

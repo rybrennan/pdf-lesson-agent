@@ -11,7 +11,7 @@ import {
   useRenderTool,
 } from "@copilotkit/react-core/v2";
 import { PROGRESS_EVENT, QuizWidget } from "@/components/QuizWidget";
-import { PLAN_KEY, startNewLesson } from "@/components/Providers";
+import { PLAN_KEY, restartChat, startNewLesson } from "@/components/Providers";
 import { PlanReview, parsePlanPayload } from "@/components/PlanReview";
 
 type Objective = {
@@ -40,6 +40,37 @@ type UploadedDocument = {
   pageCount: number;
   charCount: number;
 };
+
+/** How long a step may run before the page offers a way out. */
+const STUCK_AFTER_MS = 30_000;
+
+/**
+ * A step that is still running. A run can be stopped or lost before it
+ * finishes, and then this line would sit here forever. So after a while it
+ * offers to restart the chat. The approved plan and all answers are in
+ * Postgres and the lesson resumes from there.
+ */
+function Waiting({ label }: { label: string }) {
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setStuck(true), STUCK_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return (
+    <div className="my-2 text-sm text-muted">
+      <p>{label}</p>
+      {stuck && (
+        <p data-testid="stuck-offer" className="mt-2 rounded-lg bg-amber-50 p-3 text-amber-900">
+          This is taking longer than it should.{" "}
+          <button type="button" className="font-medium underline" onClick={restartChat}>
+            Restart the chat
+          </button>
+          . Your lesson is saved and you can resume it.
+        </p>
+      )}
+    </div>
+  );
+}
 
 export default function LessonPage() {
   const { agent } = useAgent();
@@ -90,7 +121,7 @@ export default function LessonPage() {
     parameters: z.object({}),
     render: ({ status, result }) => {
       if (status !== "complete") {
-        return <p className="my-2 text-sm text-muted">Preparing a question...</p>;
+        return <Waiting label="Preparing a question..." />;
       }
       const parsed = parseQuestionResult(result);
       if (!parsed) {
@@ -112,7 +143,7 @@ export default function LessonPage() {
     parameters: z.object({}),
     render: ({ status, result }) => {
       if (status !== "complete") {
-        return <p className="my-2 text-sm text-muted">Adding up your results...</p>;
+        return <Waiting label="Adding up your results..." />;
       }
       const summary = parseSummary(result);
       return summary ? <SummaryCard summary={summary} /> : <></>;
@@ -128,7 +159,7 @@ export default function LessonPage() {
       status === "complete" ? (
         <></>
       ) : (
-        <p className="my-2 text-sm text-muted">Reading the document and drafting a plan...</p>
+        <Waiting label="Reading the document and drafting a plan..." />
       ),
   });
 

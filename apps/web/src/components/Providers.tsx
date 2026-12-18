@@ -14,6 +14,15 @@ export function startNewLesson() {
   window.location.reload();
 }
 
+/**
+ * Drop a stuck conversation but keep the approved plan. The page reloads
+ * into a fresh chat and offers to resume the lesson from Postgres.
+ */
+export function restartChat() {
+  window.localStorage.removeItem(THREAD_KEY);
+  window.location.reload();
+}
+
 /** The saved thread id. One is created on the first visit. */
 function readThreadId(): string {
   let id = window.localStorage.getItem(THREAD_KEY);

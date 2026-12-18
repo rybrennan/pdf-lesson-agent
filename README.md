@@ -158,40 +158,64 @@ Grading sits outside the agent on purpose. An answer goes from the widget straig
 
 ## How it works
 
-Four short diagrams follow. Each box names who acts: you or the model or plain code. Rounded boxes are you.
+Four short diagrams follow. Each box names who acts.
+
+| Shape | Who acts |
+| --- | --- |
+| Rounded with a teal edge | You |
+| Plain box | The model |
+| Box with double sides | Code |
 
 **Stage 1: Plan**
 
 ```mermaid
 flowchart LR
     U(["You upload<br/>a PDF"]) --> D["Model drafts<br/>a plan"]
-    D --> V["Code checks every<br/>quote is in the PDF"]
+    D --> V[["Code checks every<br/>quote is in the PDF"]]
     V -- "missing: redraft" --> D
     V -- "all found" --> H(["You approve or<br/>request changes"])
     H -- "changes" --> D
+    classDef you fill:#d9f2ee,stroke:#0d9488,stroke-width:2px,color:#0a0a0a
+    classDef model fill:#ffffff,stroke:#6b7280,stroke-width:1px,color:#0a0a0a
+    classDef code fill:#eef0f3,stroke:#111827,stroke-width:2px,color:#0a0a0a
+    class U,H you
+    class D model
+    class V code
 ```
 
 **Stage 2: Quiz.** This repeats for each objective until no questions are left.
 
 ```mermaid
 flowchart LR
-    G["Model drafts<br/>questions"] --> V["Code checks them<br/>against the PDF"]
+    G["Model drafts<br/>questions"] --> V[["Code checks them<br/>against the PDF"]]
     V -- "fails: redraft" --> G
     V -- "passes" --> W(["You answer<br/>in the widget"])
-    W --> A["Code grades<br/>your answer"]
-    A -- "wrong: red, hint, retry" --> W
+    W --> A[["Code grades<br/>your answer"]]
+    A -- "wrong: hint, retry" --> W
+    classDef you fill:#d9f2ee,stroke:#0d9488,stroke-width:2px,color:#0a0a0a
+    classDef model fill:#ffffff,stroke:#6b7280,stroke-width:1px,color:#0a0a0a
+    classDef code fill:#eef0f3,stroke:#111827,stroke-width:2px,color:#0a0a0a
+    class W you
+    class G model
+    class V,A code
 ```
 
-A right answer turns green and shows the explanation. Then the next question loads.
+A wrong answer turns red. A right answer turns green and shows the explanation. Then the next question loads.
 
 **Help during a question**
 
 ```mermaid
 flowchart LR
     Q(["You ask the<br/>tutor for help"]) --> M["Model drafts<br/>a reply"]
-    M --> C["Code and a blind reader<br/>check it for the answer"]
+    M --> C[["Code and a blind reader<br/>check it for the answer"]]
     C -- "leaks: rewrite once" --> M
     C -- "clean" --> S(["You see<br/>the reply"])
+    classDef you fill:#d9f2ee,stroke:#0d9488,stroke-width:2px,color:#0a0a0a
+    classDef model fill:#ffffff,stroke:#6b7280,stroke-width:1px,color:#0a0a0a
+    classDef code fill:#eef0f3,stroke:#111827,stroke-width:2px,color:#0a0a0a
+    class Q,S you
+    class M model
+    class C code
 ```
 
 If the rewrite leaks too, a stored hint is shown instead.
@@ -200,9 +224,15 @@ If the rewrite leaks too, a stored hint is shown instead.
 
 ```mermaid
 flowchart LR
-    L(["Last question<br/>answered"]) --> R["Code counts<br/>your results"]
+    L(["You answer the<br/>last question"]) --> R[["Code counts<br/>your results"]]
     R --> S["Model writes the<br/>report and tips"]
     S --> E(["You read<br/>the report"])
+    classDef you fill:#d9f2ee,stroke:#0d9488,stroke-width:2px,color:#0a0a0a
+    classDef model fill:#ffffff,stroke:#6b7280,stroke-width:1px,color:#0a0a0a
+    classDef code fill:#eef0f3,stroke:#111827,stroke-width:2px,color:#0a0a0a
+    class L,E you
+    class S model
+    class R code
 ```
 
 ### Plan with human approval

@@ -179,14 +179,15 @@ export default function LessonPage() {
     // each column scrolls inside itself and the page as a whole never does.
     // Without that cap the chat scrolling to a new message dragged the whole
     // page up with it.
-    <main className="min-h-screen bg-page lg:grid lg:h-screen lg:grid-cols-[minmax(0,1fr)_30rem] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden">
+    <main className="min-h-screen bg-page lg:grid lg:h-screen lg:grid-cols-[minmax(0,1fr)_var(--chat-w,30rem)] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden">
       <div className="dot-grid lg:overflow-y-auto">
         <Workspace />
       </div>
       <aside
         aria-label="Learning assistant"
-        className="flex h-[80vh] flex-col border-t border-hairline bg-white lg:h-screen lg:border-l lg:border-t-0"
+        className="relative flex h-[80vh] flex-col border-t border-hairline bg-white lg:h-screen lg:border-l lg:border-t-0"
       >
+        <ChatResizeHandle />
         <p className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.08em] text-muted border-b border-hairline px-5 py-3.5">
           <span aria-hidden className="text-brand">✦</span>
           Learning assistant
@@ -200,6 +201,68 @@ export default function LessonPage() {
         />
       </aside>
     </main>
+  );
+}
+
+const CHAT_WIDTH_KEY = "lesson:chatWidth";
+const CHAT_MIN = 360;
+const LEFT_MIN = 420;
+
+/**
+ * The line between the two columns. Drag it to trade width between the
+ * lesson and the chat. The width is a CSS variable on <main>, so dragging
+ * re-renders nothing. It is saved so a reload keeps it.
+ */
+function ChatResizeHandle() {
+  const ref = useRef<HTMLDivElement>(null);
+
+  const apply = (px: number, save = true) => {
+    const main = ref.current?.closest("main");
+    if (!main) return;
+    const max = Math.max(CHAT_MIN, window.innerWidth - LEFT_MIN);
+    const width = Math.round(Math.min(max, Math.max(CHAT_MIN, px)));
+    main.style.setProperty("--chat-w", `${width}px`);
+    ref.current?.setAttribute("aria-valuenow", String(width));
+    if (save) localStorage.setItem(CHAT_WIDTH_KEY, String(width));
+  };
+  const current = () => ref.current?.parentElement?.getBoundingClientRect().width ?? 480;
+
+  useEffect(() => {
+    const saved = Number(localStorage.getItem(CHAT_WIDTH_KEY));
+    if (saved > 0) apply(saved, false);
+  }, []);
+
+  return (
+    <div
+      ref={ref}
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Resize the chat panel"
+      tabIndex={0}
+      data-testid="chat-resize"
+      title="Drag to resize"
+      className="group absolute inset-y-0 -left-1.5 z-40 hidden w-3 cursor-col-resize touch-none lg:block"
+      onPointerDown={(e) => {
+        e.preventDefault();
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }}
+      onPointerMove={(e) => {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) apply(window.innerWidth - e.clientX);
+      }}
+      onDoubleClick={() => {
+        localStorage.removeItem(CHAT_WIDTH_KEY);
+        ref.current?.closest("main")?.style.removeProperty("--chat-w");
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "ArrowLeft") apply(current() + 24);
+        if (e.key === "ArrowRight") apply(current() - 24);
+      }}
+    >
+      <span
+        aria-hidden
+        className="absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 bg-brand opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 group-active:opacity-100"
+      />
+    </div>
   );
 }
 

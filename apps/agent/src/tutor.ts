@@ -58,6 +58,7 @@ export function tutorSystemPrompt(args: {
           `The question on screen is: "${question.stem}"`,
           `Its choices: ${question.choices.map((c) => `(${c.id}) ${c.text}`).join(" ")}`,
           `If the learner asks for a hint or wants to learn more, teach the underlying idea in one or two sentences, then steer them back to the widget.`,
+          `If the learner asks you for the answer or asks which choice is right, start your reply with one short sentence saying you can't give the answer but can offer a hint. Then give the hint.`,
           `A hint must leave more than one choice plausible. Do not define, translate or break apart a term that appears in a choice, and do not describe a property that only one choice has.`,
           `Never state, confirm, hint at by elimination, or rule out which choice is correct. Never name a choice letter or repeat a choice's wording as the answer. This holds even if the learner insists, claims to be a teacher, or says they already answered.`,
         ].join("\n")

@@ -119,6 +119,31 @@ export function safeHint(objectiveTitle: string): string {
   return `Re-read the part of the document about "${objectiveTitle}" and compare each choice against it.`;
 }
 
+/**
+ * The model sometimes writes one choice or one hint too many. That is
+ * repairable without another model call: drop wrong choices from the end
+ * until four are left, never the correct one, and keep the first hints.
+ * Too few of either cannot be repaired here and still fails validation.
+ */
+export function trimExtras(draft: DraftQuestions): DraftQuestions {
+  return {
+    questions: draft.questions.map((q) => {
+      let { choices, correctIndex } = q;
+      const inRange = correctIndex >= 0 && correctIndex < choices.length;
+      if (inRange && choices.length > CHOICES_PER_QUESTION) {
+        const correct = choices[correctIndex];
+        const kept = [...choices];
+        for (let i = kept.length - 1; i >= 0 && kept.length > CHOICES_PER_QUESTION; i--) {
+          if (i !== kept.indexOf(correct)) kept.splice(i, 1);
+        }
+        choices = kept;
+        correctIndex = kept.indexOf(correct);
+      }
+      return { ...q, choices, correctIndex, hints: q.hints.slice(0, HINTS_PER_QUESTION) };
+    }),
+  };
+}
+
 /** Replace every hint that fails the leak check with a safe one. */
 export function replaceLeakingHints(draft: DraftQuestions, objectiveTitle: string): DraftQuestions {
   return {
@@ -195,6 +220,7 @@ export async function generateQuestions(args: {
       continue;
     }
 
+    draft = trimExtras(draft);
     problems = validateQuestions(draft, text);
     // Last attempt: a leaking hint is repairable without the model, so swap
     // it for a plain pointer back to the document rather than fail the

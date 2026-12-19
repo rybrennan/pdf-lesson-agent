@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { validateDraft, type DraftPlan } from "../plan";
-import { keepValidQuestions, replaceLeakingHints, validateQuestions, type DraftQuestions } from "../quiz";
+import { keepValidQuestions, replaceLeakingHints, trimExtras, validateQuestions, type DraftQuestions } from "../quiz";
 
 const DOC = `Photosynthesis is the process by which plants, algae and some bacteria convert light energy into
 chemical energy stored in glucose. The Calvin cycle, also called the light-independent reactions, takes
@@ -138,5 +138,34 @@ describe("keepValidQuestions", () => {
     const q = questions();
     q.questions.forEach((x) => (x.sourceQuote = "not in the document at all"));
     expect(keepValidQuestions(q, DOC).questions).toHaveLength(0);
+  });
+});
+
+describe("trimExtras", () => {
+  const q = (choices: string[], correctIndex: number, hints = ["h1", "h2", "h3"]) => ({
+    stem: "Which one is it?",
+    choices,
+    correctIndex,
+    sourceQuote: "quote",
+    explanation: "because",
+    hints,
+  });
+  it("drops a fifth choice and keeps the correct one", () => {
+    const out = trimExtras({ questions: [q(["a", "b", "c", "d", "e"], 1)] }).questions[0];
+    expect(out.choices).toEqual(["a", "b", "c", "d"]);
+    expect(out.choices[out.correctIndex]).toBe("b");
+  });
+  it("never drops the correct choice when it is the last one", () => {
+    const out = trimExtras({ questions: [q(["a", "b", "c", "d", "e"], 4)] }).questions[0];
+    expect(out.choices).toHaveLength(4);
+    expect(out.choices[out.correctIndex]).toBe("e");
+  });
+  it("keeps the first three hints", () => {
+    const out = trimExtras({ questions: [q(["a", "b", "c", "d"], 0, ["1", "2", "3", "4"])] }).questions[0];
+    expect(out.hints).toEqual(["1", "2", "3"]);
+  });
+  it("leaves a well-formed question alone and cannot fix too few choices", () => {
+    expect(trimExtras({ questions: [q(["a", "b", "c", "d"], 2)] }).questions[0].choices).toHaveLength(4);
+    expect(trimExtras({ questions: [q(["a", "b", "c"], 2)] }).questions[0].choices).toHaveLength(3);
   });
 });

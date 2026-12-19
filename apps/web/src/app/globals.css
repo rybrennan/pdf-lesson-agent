@@ -46,3 +46,77 @@ input[type="radio"] {
   --copilot-kit-separator-color: rgb(0 0 0 / 0.09);
   --copilot-kit-muted-color: rgb(0 0 0 / 0.5);
 }
+
+/*
+ * The model's written report and study tips, which follow the report card.
+ * The text is plain markdown from the model. These rules lay it out as a
+ * card with one block per tip so it reads as part of the report.
+ */
+div:has(> [data-testid="summary-card"]) + .copilotKitAssistantMessage,
+div:has(> [data-testid="summary-card"]) + div + .copilotKitAssistantMessage {
+  max-width: 100%;
+  margin: 0.25rem 0 0.5rem;
+  padding: 1.25rem;
+  background: #ffffff;
+  border: 1px solid var(--color-hairline);
+  border-radius: 1rem;
+}
+
+:is(
+    div:has(> [data-testid="summary-card"]) + .copilotKitAssistantMessage,
+    div:has(> [data-testid="summary-card"]) + div + .copilotKitAssistantMessage
+  )
+  .copilotKitMarkdown {
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--color-ink);
+
+  & :is(h1, h2, h3, h4) {
+    margin: 1.25rem 0 0.5rem;
+    font-size: 0.6875rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-brand-dark);
+  }
+  & > :first-child {
+    margin-top: 0;
+  }
+  & .copilotKitParagraph {
+    margin: 0 0 0.5rem;
+    color: var(--color-muted);
+  }
+  & hr {
+    display: none;
+  }
+  & > :is(ul, ol) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin: 0.5rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  & > :is(ul, ol) > li {
+    margin: 0;
+    padding: 0.75rem 0.875rem;
+    background: var(--color-brand-soft);
+    border-radius: 0.75rem;
+    color: rgb(0 0 0 / 0.75);
+  }
+  & > :is(ul, ol) > li > strong:first-child {
+    display: block;
+    margin-bottom: 0.125rem;
+    color: var(--color-ink);
+  }
+  & li :is(ul, ol) {
+    margin: 0.25rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  & li li {
+    margin: 0;
+    padding: 0;
+    background: none;
+  }
+}

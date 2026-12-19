@@ -82,9 +82,9 @@ Start a database with Docker:
 docker compose up -d
 ```
 
-Then set `DATABASE_URL` in both env files to `postgresql://postgres:postgres@localhost:5433/lesson_agent`.
+The env files already point at this database, so there is nothing to edit.
 
-Or use a local Postgres 14 or later. The env examples already point at `localhost:5432` for this case.
+No Docker? Use a local Postgres 14 or later. Then set `DATABASE_URL` in both env files to `postgresql://localhost:5432/lesson_agent`.
 
 ```bash
 createdb lesson_agent

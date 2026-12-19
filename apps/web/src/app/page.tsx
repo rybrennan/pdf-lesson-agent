@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { z } from "zod";
 import { useCoAgent } from "@copilotkit/react-core";
 import { CopilotChat } from "@copilotkit/react-ui";
@@ -74,6 +74,42 @@ function Waiting({ label }: { label: string }) {
   );
 }
 
+/**
+ * Whether the plan review card is on screen. While the agent is paused on
+ * that card the plan step has not finished, so its "drafting" line would
+ * stay up and then offer a restart even though nothing is stuck. The card
+ * raises this flag and the drafting line hides while it is up.
+ */
+const reviewOpen = {
+  count: 0,
+  listeners: new Set<() => void>(),
+  set(delta: number) {
+    this.count += delta;
+    this.listeners.forEach((l) => l());
+  },
+  subscribe(l: () => void) {
+    reviewOpen.listeners.add(l);
+    return () => void reviewOpen.listeners.delete(l);
+  },
+};
+
+function ReviewOpen({ children }: { children: React.ReactNode }) {
+  useEffect(() => {
+    reviewOpen.set(1);
+    return () => reviewOpen.set(-1);
+  }, []);
+  return <>{children}</>;
+}
+
+function DraftingPlan() {
+  const open = useSyncExternalStore(
+    reviewOpen.subscribe,
+    () => reviewOpen.count > 0,
+    () => false,
+  );
+  return open ? null : <Waiting label="Reading the document and drafting a plan..." />;
+}
+
 export default function LessonPage() {
   const { agent } = useAgent();
   const { copilotkit } = useCopilotKit();
@@ -112,7 +148,11 @@ export default function LessonPage() {
           </div>
         );
       }
-      return <PlanReview plan={plan} onDecide={(d) => resolve(d)} />;
+      return (
+        <ReviewOpen>
+          <PlanReview plan={plan} onDecide={(d) => resolve(d)} />
+        </ReviewOpen>
+      );
     },
   });
 
@@ -168,7 +208,7 @@ export default function LessonPage() {
       status === "complete" ? (
         <></>
       ) : (
-        <Waiting label="Reading the document and drafting a plan..." />
+        <DraftingPlan />
       ),
   });
 

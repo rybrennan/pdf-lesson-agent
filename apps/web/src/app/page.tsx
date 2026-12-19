@@ -456,15 +456,15 @@ function Workspace() {
         <h1 className="font-display text-4xl font-medium leading-tight tracking-tight text-ink">
           PDF to <span className="text-brand">lesson</span>
         </h1>
-        {(plan || doc || saved) && (
-          <button
-            type="button"
-            onClick={startNewLesson}
-            className="rounded-lg border border-hairline bg-white px-3.5 py-1.5 text-sm text-ink transition-colors hover:bg-black/[0.03] disabled:opacity-40"
-          >
-            Start over
-          </button>
-        )}
+        {/* Always shown. A reload can leave an old chat on the right with
+          nothing on the left, and this is the way out of it. */}
+        <button
+          type="button"
+          onClick={startNewLesson}
+          className="rounded-lg border border-hairline bg-white px-3.5 py-1.5 text-sm text-ink transition-colors hover:bg-black/[0.03] disabled:opacity-40"
+        >
+          Start over
+        </button>
       </div>
       <p className="mt-3 text-[15px] text-muted">
         Upload a document. The agent proposes a plan, you approve it, then it

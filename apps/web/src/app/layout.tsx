@@ -24,7 +24,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${inter.variable} ${displaySerif.variable}`}>
-      <body className="antialiased">
+      {/* Browser extensions such as Loom add attributes to <body> before React
+          loads. That is not a bug in this app, so the mismatch is not reported. */}
+      <body className="antialiased" suppressHydrationWarning>
         <Providers>{children}</Providers>
       </body>
     </html>

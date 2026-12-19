@@ -685,6 +685,11 @@ const parseSummary = (r: unknown) => parseJson(SummarySchema, r);
 
 function SummaryCard({ summary }: { summary: Summary }) {
   const { totals } = summary;
+  const stats = [
+    { label: "Completed", value: `${totals.solved}/${totals.questions}` },
+    { label: "Right on first try", value: `${totals.firstTryCorrect}/${totals.questions}` },
+    { label: "Retries", value: `${totals.wrongAttempts}` },
+  ];
   return (
     <div data-testid="summary-card" className="my-2 rounded-2xl border border-hairline bg-white p-5">
       <p className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.08em] text-muted">
@@ -692,23 +697,64 @@ function SummaryCard({ summary }: { summary: Summary }) {
         Lesson report
       </p>
       <p className="mt-2 font-display text-2xl leading-tight text-ink">{summary.title}</p>
-      <p className="mt-2 text-sm font-medium text-ink">
-        {totals.solved} of {totals.questions} questions completed
-      </p>
-      <p className="mt-1 text-xs text-muted">
-        Retries are not counted against you. They only show where a second look may help.
-      </p>
-      <ul className="mt-4 flex flex-col divide-y divide-hairline border-t border-hairline">
+      <dl className="mt-4 grid grid-cols-3 gap-2">
+        {stats.map((s) => (
+          <div key={s.label} className="min-w-0 rounded-xl bg-brand-soft px-3 py-3">
+            <dd className="font-display text-2xl leading-none text-brand-dark">{s.value}</dd>
+            <dt className="mt-1.5 text-[11px] font-medium uppercase tracking-[0.06em] text-muted">
+              {s.label}
+            </dt>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-5 text-[11px] font-medium uppercase tracking-[0.08em] text-muted">By objective</p>
+      <ul className="mt-1 flex flex-col divide-y divide-hairline">
         {summary.byObjective.map((o) => (
-          <li key={o.objective} className="flex items-center justify-between gap-3 py-2 text-sm">
-            <span className="text-ink">{o.objective}</span>
-            <span className="shrink-0 text-xs text-muted">
-              {o.solved}/{o.questions} done
-              {o.wrongAttempts > 0 ? ` · ${o.wrongAttempts} ${o.wrongAttempts === 1 ? "retry" : "retries"}` : ""}
-            </span>
+          <li key={o.objective} className="py-3">
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="flex items-center gap-2 text-sm font-medium text-ink">
+                {o.solved === o.questions ? (
+                  <span aria-hidden className="text-brand">✓</span>
+                ) : null}
+                {o.objective}
+              </span>
+              <span className="shrink-0 text-xs text-muted">
+                {o.firstTryCorrect}/{o.questions} first try
+                {o.wrongAttempts > 0
+                  ? ` · ${o.wrongAttempts} ${o.wrongAttempts === 1 ? "retry" : "retries"}`
+                  : ""}
+              </span>
+            </div>
+            <div aria-hidden className="mt-2 flex gap-1.5">
+              {Array.from({ length: o.questions }, (_, q) => (
+                <span
+                  key={q}
+                  className={
+                    q < o.firstTryCorrect
+                      ? "h-1.5 flex-1 rounded-full bg-brand"
+                      : q < o.solved
+                        ? "h-1.5 flex-1 rounded-full bg-brand/35"
+                        : "h-1.5 flex-1 rounded-full bg-black/[0.06]"
+                  }
+                />
+              ))}
+            </div>
           </li>
         ))}
       </ul>
+      <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+        <span className="flex items-center gap-1.5">
+          <span aria-hidden className="h-1.5 w-4 rounded-full bg-brand" />
+          Right on first try
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span aria-hidden className="h-1.5 w-4 rounded-full bg-brand/35" />
+          Right after a retry
+        </span>
+      </p>
+      <p className="mt-2 text-xs text-muted">
+        Retries are not counted against you. They only show where a second look may help.
+      </p>
     </div>
   );
 }
